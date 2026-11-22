@@ -4,6 +4,7 @@ import { CalendarRange, FolderKanban, Plus, Trash2, UserPlus, Users } from "luci
 import AppLayout from "@/components/parktalk/AppLayout";
 import { EmptyState } from "@/components/parktalk/EmptyState";
 import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,9 +14,9 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ROLE_LABEL } from "@/lib/parktalk/constants";
-import { can, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, canDeleteProject, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
-import { addMember, createProject, deleteBoard, removeMember, setMemberRole, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { addMember, createProject, deleteBoard, deleteProject, removeMember, setMemberRole, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { fmtDate, timeStatus } from "@/lib/parktalk/time";
 import type { ProjectMember } from "@/lib/parktalk/types";
 
@@ -31,7 +32,9 @@ export default function Projects() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const projects = useMemo(() => visibleProjects(db, me), [db, me]);
+  const deleteTarget = projects.find((project) => project.id === deleteId && canDeleteProject(me, project));
   const manageId = params.get("manage");
   if (!me) return null;
 
@@ -66,7 +69,9 @@ export default function Projects() {
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground space-y-1">
-                  <div className="flex items-center gap-1.5"><CalendarRange className="h-3.5 w-3.5" />{fmtDate(p.startDate)} – {fmtDate(p.endDate)}</div>
+                  {(p.startDate || p.endDate) && (
+                    <div className="flex items-center gap-1.5"><CalendarRange className="h-3.5 w-3.5" />{fmtDate(p.startDate)} – {fmtDate(p.endDate)}</div>
+                  )}
                   <div>Owner: {owner?.name ?? "—"} · {p.boards.length} Board</div>
                 </div>
                 <div className="space-y-1">
@@ -86,6 +91,11 @@ export default function Projects() {
                   <Button size="sm" variant="outline" onClick={() => setParams({ manage: p.id })}>
                     <Users className="h-4 w-4" /> สมาชิก
                   </Button>
+                  {canDeleteProject(me, p) && (
+                    <Button size="icon" variant="outline" className="h-9 w-9 shrink-0 text-destructive" aria-label={`ลบ Project ${p.name}`} onClick={() => setDeleteId(p.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </div>
               </Card>
             );
@@ -94,6 +104,24 @@ export default function Projects() {
       )}
       <CreateProjectDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={(id) => navigate(`/projects/${id}/board`)} />
       <ManageProjectDialog projectId={manageId} onClose={() => setParams({})} />
+      {deleteTarget && (
+        <AlertDialog open onOpenChange={(open) => !open && setDeleteId(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>ลบ Project {deleteTarget.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                โครงการนี้และบอร์ด {deleteTarget.boards.length} บอร์ด รวมถึงงาน {db.tasks.filter((task) => task.projectId === deleteTarget.id).length} รายการ จะถูกลบถาวร
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+              <Button variant="destructive" onClick={async () => {
+                if (await run(() => deleteProject(deleteTarget.id), "ลบโครงการแล้ว")) setDeleteId(null);
+              }}>ยืนยันลบ Project</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </AppLayout>
   );
 }
@@ -101,17 +129,17 @@ export default function Projects() {
 function CreateProjectDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: (id: string) => void }) {
   const db = useDb();
   const me = useCurrentUser();
-  const [form, setForm] = useState({ name: "", key: "", description: "", ownerId: "", startDate: "", endDate: "" });
+  const [form, setForm] = useState({ name: "", key: "", description: "", ownerId: "" });
   useEffect(() => {
-    if (open) setForm({ name: "", key: "", description: "", ownerId: me?.id ?? "", startDate: new Date().toISOString().slice(0, 10), endDate: "" });
+    if (open) setForm({ name: "", key: "", description: "", ownerId: me?.id ?? "" });
   }, [open, me?.id]);
   const owners = db.users.filter((u) => u.active && (u.role === "project_manager" || u.role === "super_admin"));
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     let id = "";
-    if (run(() => { id = createProject(form).id; }, "สร้างโครงการแล้ว")) {
+    if (await run(async () => { id = (await createProject(form)).id; }, "สร้างโครงการแล้ว")) {
       onOpenChange(false);
       onCreated(id);
     }
@@ -146,16 +174,6 @@ function CreateProjectDialog({ open, onOpenChange, onCreated }: { open: boolean;
               <SelectContent>{owners.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="p-start">วันเริ่ม</Label>
-              <Input id="p-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="p-end">วันสิ้นสุด</Label>
-              <Input id="p-end" type="date" value={form.endDate} onChange={(e) => set("endDate", e.target.value)} />
-            </div>
-          </div>
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
@@ -176,7 +194,8 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
   const canInvite = can(db, me, "inviteMember", project);
   const canSetRole = can(db, me, "createProject", project);
   const canBoards = can(db, me, "createBoard", project);
-  const outsiders = db.users.filter((u) => u.active && !project.members.some((m) => m.userId === u.id));
+  const outsiders = db.users.filter((u) => u.active && u.role !== "super_admin" && !project.members.some((m) => m.userId === u.id));
+  const selectedOutsider = outsiders.find((u) => u.id === newUser);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -218,7 +237,7 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
           <div className="flex flex-wrap gap-2 items-end border-t pt-4">
             <div className="space-y-2 flex-1 min-w-40">
               <Label>เพิ่มสมาชิก</Label>
-              <Select value={newUser} onValueChange={setNewUser}>
+              <Select value={selectedOutsider?.id ?? ""} onValueChange={setNewUser}>
                 <SelectTrigger><SelectValue placeholder="เลือกพนักงาน" /></SelectTrigger>
                 <SelectContent>{outsiders.map((u) => <SelectItem key={u.id} value={u.id}>{u.name} · {u.department}</SelectItem>)}</SelectContent>
               </Select>
@@ -229,7 +248,11 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
                 <SelectContent>{(Object.keys(PROJECT_ROLE_LABEL) as ProjectMember["projectRole"][]).map((r) => <SelectItem key={r} value={r}>{PROJECT_ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
               </Select>
             )}
-            <Button disabled={!newUser} onClick={() => run(() => addMember(project.id, newUser, canSetRole ? newRole : "member"), "เพิ่มสมาชิกแล้ว") && setNewUser("")}>
+            <Button disabled={!selectedOutsider} onClick={async () => {
+              if (selectedOutsider && await run(() => addMember(project.id, selectedOutsider.id, canSetRole ? newRole : "member"), "เพิ่มสมาชิกแล้ว")) {
+                setNewUser("");
+              }
+            }}>
               <UserPlus className="h-4 w-4" /> เพิ่ม
             </Button>
           </div>

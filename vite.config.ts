@@ -12,6 +12,12 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
+    proxy: {
+      "/api": {
+        target: process.env.PARKTALK_API_PROXY_TARGET || "http://127.0.0.1:5000",
+        changeOrigin: true,
+      },
+    },
   },
   plugins: [
     react(),

@@ -1,3 +1,4 @@
+import { run } from "@/lib/parktalk/run";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlarmClock, AlertTriangle, AtSign, Bell, CheckCheck, CheckCircle2, Hand, Mail, RotateCcw, Send, UserCheck, CalendarClock } from "lucide-react";
@@ -45,7 +46,7 @@ export default function Notifications() {
       title="การแจ้งเตือน"
       subtitle="ระบบตรวจกำหนดส่งทุก 1 นาที และส่งแจ้งเตือนทั้งในระบบและอีเมลบริษัท"
       actions={
-        <Button size="sm" variant="outline" disabled={!unread} onClick={() => markAllRead(me.id)}>
+        <Button size="sm" variant="outline" disabled={!unread} onClick={() => run(() => markAllRead(me.id))}>
           <CheckCheck className="h-4 w-4" /> อ่านทั้งหมด
         </Button>
       }
@@ -69,7 +70,7 @@ export default function Notifications() {
                   <button
                     key={n.id}
                     onClick={() => {
-                      markRead(n.id);
+                      void run(() => markRead(n.id));
                       if (n.taskId && db.tasks.some((t) => t.id === n.taskId)) navigate(`/tasks/${n.taskId}`);
                     }}
                     className={cn("w-full flex items-start gap-3 p-4 text-left hover:bg-muted/40 transition-colors", !n.read && "bg-secondary/5")}
@@ -89,7 +90,7 @@ export default function Notifications() {
         </TabsContent>
         <TabsContent value="email" className="space-y-3 pt-3">
           <p className="text-xs text-muted-foreground">
-            {db.settings.emailEnabled ? "อีเมลถูกส่งไปยังอีเมลบริษัทของผู้รับ" : "ปิดการส่งอีเมลอยู่ (ตั้งค่าระบบ)"} · ในรุ่นทดลองนี้แสดงเป็นกล่องจดหมายออก ยังไม่ได้ต่อ SMTP จริง
+            {db.settings.emailEnabled ? "รายการอีเมลรอการส่งจากระบบ" : "ปิดการส่งอีเมลอยู่ (ตั้งค่าระบบ)"}
           </p>
           {emails.length === 0 ? (
             <EmptyState>ยังไม่มีอีเมลแจ้งเตือน</EmptyState>
@@ -114,7 +115,7 @@ function EmailRow({ email, open, onToggle }: { email: EmailMessage; open: boolea
           <span className="block text-xs text-muted-foreground truncate">ถึง {email.to}</span>
         </span>
         <span className={cn("text-xs rounded-full px-2 py-0.5 shrink-0", email.status === "sent" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300")}>
-          {email.status === "sent" ? "ส่งแล้ว" : "รอเวลาทำการ"}
+          {email.status === "sent" ? "ส่งแล้ว" : "รอในคิว"}
         </span>
         <span className="text-xs text-muted-foreground shrink-0 hidden sm:block">{fmtDateTime(email.createdAt)}</span>
       </button>

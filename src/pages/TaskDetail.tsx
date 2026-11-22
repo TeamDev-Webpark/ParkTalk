@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
-  AtSign,
   CheckCircle2,
+  Download,
   ExternalLink,
+  ImagePlus,
   Hand,
   Link2,
+  Paperclip,
   Pencil,
   Play,
   Plus,
@@ -17,6 +19,9 @@ import {
   X,
 } from "lucide-react";
 import AppLayout from "@/components/parktalk/AppLayout";
+import { AttachmentPreview, AttachmentThumbnail } from "@/components/parktalk/AttachmentPreview";
+import { CommentComposer } from "@/components/parktalk/CommentComposer";
+import { CommentMarkdown } from "@/components/parktalk/CommentMarkdown";
 import { PriorityBadge, StatusBadge, TimeBadge } from "@/components/parktalk/Badges";
 import { EmptyState } from "@/components/parktalk/EmptyState";
 import { ReasonDialog } from "@/components/parktalk/ReasonDialog";
@@ -41,9 +46,10 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { LABELS, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/parktalk/constants";
+import { IMAGE_ATTACHMENT_EXTENSION, LABELS, MAX_ATTACHMENT_BYTES, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/parktalk/constants";
+import { requestFile } from "@/lib/parktalk/api";
 import { cn } from "@/lib/utils";
-import { can, canEditTask, canViewProject, moveDeniedReason, moveKind } from "@/lib/parktalk/permissions";
+import { can, canDeleteTask, canEditTask, canViewProject, moveDeniedReason, moveKind } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import {
   addAttachment,
@@ -55,6 +61,8 @@ import {
   deleteTask,
   moveTask,
   removeAttachment,
+  setTaskCover,
+  uploadTaskFile,
   removeChecklistItem,
   toggleChecklistItem,
   updateTask,
@@ -79,8 +87,11 @@ export default function TaskDetail() {
   const [description, setDescription] = useState("");
   const [checkText, setCheckText] = useState("");
   const [linkName, setLinkName] = useState("");
+  const filePicker = useRef<HTMLInputElement>(null);
+  const coverPicker = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const [linkUrl, setLinkUrl] = useState("");
-  const [comment, setComment] = useState("");
   const [due, setDue] = useState("");
   const [pendingAssignee, setPendingAssignee] = useState<string | null | undefined>(undefined);
   const [dueReasonOpen, setDueReasonOpen] = useState(false);
@@ -104,10 +115,30 @@ export default function TaskDetail() {
 
   const userOf = (uid: string | null) => db.users.find((u) => u.id === uid) ?? null;
   const members = project.members.map((m) => userOf(m.userId)).filter((u) => u && u.active);
+  const mentionMembers = project.members.flatMap(({ userId }) => {
+    const member = userOf(userId);
+    return member ? [member] : [];
+  });
+
+  async function uploadFile(event: React.ChangeEvent<HTMLInputElement>, asCover = false) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file || uploading) return;
+    setUploading(true);
+    try {
+      await run(() => {
+        if (!file.size || file.size > MAX_ATTACHMENT_BYTES) throw new Error("เลือกไฟล์ที่มีข้อมูลและขนาดไม่เกิน 10 MB");
+        if (asCover && !IMAGE_ATTACHMENT_EXTENSION.test(file.name)) throw new Error("เลือกไฟล์รูปภาพสำหรับภาพปก");
+        return uploadTaskFile(task.id, file, asCover);
+      }, asCover ? "อัปเดตภาพปกแล้ว" : "แนบไฟล์แล้ว");
+    } finally {
+      setUploading(false);
+    }
+  }
   const editable = canEditTask(db, me, task);
-  const canAssign = can(db, me, "assignTask", project);
-  const canDue = can(db, me, "changeDueDate", project);
-  const canDelete = can(db, me, "editOthersTask", project) || task.createdBy === me.id;
+  const canAssign = can(db, me, "assignTask", project, task.boardId);
+  const canDue = can(db, me, "changeDueDate", project, task.boardId);
+  const canDelete = canDeleteTask(db, me, project, task);
   const ts = timeStatus(task, db.settings);
   const doneCount = task.checklist.filter((c) => c.done).length;
   const allowed = (s: TaskStatus) => !moveDeniedReason(db, me, task, s);
@@ -125,8 +156,8 @@ export default function TaskDetail() {
     { key: "reopen", label: "เปิดงานใหม่", icon: Undo2, variant: "outline", onClick: () => move("todo", "เปิดงานใหม่แล้ว"), show: task.status === "done" && allowed("todo") },
   ];
 
-  const saveText = () => {
-    if (run(() => updateTask(task.id, { title, description }), "บันทึกแล้ว")) setEditing(false);
+  const saveText = async () => {
+    if (await run(() => updateTask(task.id, { title, description }), "บันทึกแล้ว")) setEditing(false);
   };
 
   const onAssigneeChange = (v: string) => {
@@ -199,7 +230,7 @@ export default function TaskDetail() {
                   <a.icon className="h-4 w-4" /> {a.label}
                 </Button>
               ))}
-              {!task.assigneeId && task.openForClaim && can(db, me, "selfAssign", project) && (
+              {!task.assigneeId && task.openForClaim && can(db, me, "selfAssign", project, task.boardId) && (
                 <Button size="sm" variant="industrial" onClick={() => run(() => claimTask(task.id), "รับงานแล้ว")}>
                   <Hand className="h-4 w-4" /> รับงานนี้
                 </Button>
@@ -228,7 +259,7 @@ export default function TaskDetail() {
               ))}
             </ul>
             {editable && (
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (run(() => addChecklistItem(task.id, checkText))) setCheckText(""); }}>
+              <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(() => addChecklistItem(task.id, checkText))) setCheckText(""); }}>
                 <Input value={checkText} onChange={(e) => setCheckText(e.target.value)} placeholder="เพิ่มรายการงานย่อย..." className="h-9" />
                 <Button type="submit" size="sm" variant="outline" disabled={!checkText.trim()}><Plus className="h-4 w-4" /> เพิ่ม</Button>
               </form>
@@ -244,9 +275,37 @@ export default function TaskDetail() {
               <ul className="space-y-1">
                 {task.attachments.map((a) => (
                   <li key={a.id} className="flex items-center gap-2 text-sm">
-                    <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <a href={a.url} target="_blank" rel="noreferrer noopener" className="text-primary underline-offset-4 hover:underline truncate">{a.name}</a>
-                    <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+                    {a.url === `/workspace/files/${a.id}` ? (
+                      <>
+                      <button type="button" className="flex min-w-0 items-center gap-2 text-primary hover:underline" onClick={() => setPreviewId(a.id)} aria-label={`ดูตัวอย่าง ${a.name}`}>
+                        <AttachmentThumbnail attachment={a} /><span className="truncate">{a.name}</span>
+                      </button>
+                      <button type="button" className="shrink-0 text-muted-foreground hover:text-primary" aria-label={`ดาวน์โหลด ${a.name}`} onClick={() => run(async () => {
+                        const url = URL.createObjectURL(await requestFile(a.url));
+                        const link = document.createElement("a");
+                        link.href = url;
+                        link.download = a.name;
+                        link.click();
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      })}>
+                        <Download className="h-4 w-4" />
+                      </button>
+                      {task.coverAttachmentId === a.id ? (
+                        <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-xs text-primary">ภาพปก</span>
+                      ) : editable && IMAGE_ATTACHMENT_EXTENSION.test(a.name) && (
+                        <button type="button" aria-label={`ใช้ ${a.name} เป็นภาพปก`} title="ใช้เป็นภาพปก" className="shrink-0 text-muted-foreground hover:text-primary" onClick={() => run(() => setTaskCover(task.id, a.id), "อัปเดตภาพปกแล้ว")}>
+                          <ImagePlus className="h-4 w-4" />
+                        </button>
+                      )}
+                      {previewId === a.id && <AttachmentPreview attachment={a} onClose={() => setPreviewId(null)} />}
+                      </>
+                    ) : (
+                      <>
+                        <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <a href={a.url} target="_blank" rel="noreferrer noopener" className="text-primary underline-offset-4 hover:underline truncate">{a.name}</a>
+                        <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+                      </>
+                    )}
                     <span className="text-xs text-muted-foreground ml-auto shrink-0">{userOf(a.addedBy)?.name}</span>
                     {editable && (
                       <button className="text-muted-foreground hover:text-destructive" onClick={() => run(() => removeAttachment(task.id, a.id))} aria-label="ลบไฟล์แนบ">
@@ -258,10 +317,26 @@ export default function TaskDetail() {
               </ul>
             )}
             {editable && (
-              <form className="grid sm:grid-cols-[1fr_1.5fr_auto] gap-2" onSubmit={(e) => { e.preventDefault(); if (run(() => addAttachment(task.id, linkName, linkUrl))) { setLinkName(""); setLinkUrl(""); } }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <input ref={filePicker} type="file" hidden onChange={(event) => uploadFile(event)} />
+                <input ref={coverPicker} type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.avif" hidden onChange={(event) => uploadFile(event, true)} />
+                <Button type="button" size="sm" variant="outline" disabled={uploading} onClick={() => filePicker.current?.click()}>
+                  <Paperclip className="h-4 w-4" /> {uploading ? "กำลังอัปโหลด…" : "เลือกไฟล์จากเครื่อง"}
+                </Button>
+                <Button type="button" size="sm" variant="outline" disabled={uploading} onClick={() => coverPicker.current?.click()}>
+                  <ImagePlus className="h-4 w-4" /> {task.coverAttachmentId ? "เปลี่ยนภาพปก" : "อัปโหลดภาพปก"}
+                </Button>
+                {task.coverAttachmentId && (
+                  <Button type="button" size="sm" variant="ghost" disabled={uploading} onClick={() => run(() => setTaskCover(task.id, null), "นำภาพปกออกแล้ว")}>นำภาพปกออก</Button>
+                )}
+                <span className="text-xs text-muted-foreground">สูงสุด 10 MB ต่อไฟล์</span>
+              </div>
+            )}
+            {editable && (
+              <form className="grid sm:grid-cols-[1fr_1.5fr_auto] gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run(() => addAttachment(task.id, linkName, linkUrl))) { setLinkName(""); setLinkUrl(""); } }}>
                 <Input value={linkName} onChange={(e) => setLinkName(e.target.value)} placeholder="ชื่อไฟล์ / เอกสาร" className="h-9" />
                 <Input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="https://..." className="h-9" />
-                <Button type="submit" size="sm" variant="outline" disabled={!linkUrl.trim()}><Plus className="h-4 w-4" /> แนบ</Button>
+                <Button type="submit" size="sm" variant="outline" disabled={!linkUrl.trim()}><Plus className="h-4 w-4" /> แนบลิงก์</Button>
               </form>
             )}
           </Card>
@@ -281,23 +356,16 @@ export default function TaskDetail() {
                       <UserAvatar user={u} />
                       <div className="min-w-0 flex-1">
                         <div className="text-sm"><span className="font-semibold">{u?.name}</span> <span className="text-xs text-muted-foreground">{fmtDateTime(c.createdAt)}</span></div>
-                        <p className="text-sm whitespace-pre-wrap">{c.body}</p>
+                        <CommentMarkdown body={c.body} members={mentionMembers} />
                       </div>
                     </div>
                   );
                 })}
-                <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (run(() => addComment(task.id, comment))) setComment(""); }}>
-                  <Textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="พิมพ์ความคิดเห็น... ใช้ปุ่ม @ เพื่อกล่าวถึงสมาชิก" />
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <AtSign className="h-4 w-4 text-muted-foreground" />
-                    {members.filter((u) => u!.id !== me.id).map((u) => (
-                      <button key={u!.id} type="button" className="rounded-full border px-2 py-0.5 text-xs hover:bg-muted" onClick={() => setComment((c) => `${c}${c && !c.endsWith(" ") ? " " : ""}@${u!.name} `)}>
-                        {u!.name}
-                      </button>
-                    ))}
-                    <Button type="submit" size="sm" className="ml-auto" disabled={!comment.trim()}><Send className="h-4 w-4" /> ส่ง</Button>
-                  </div>
-                </form>
+                <CommentComposer key={task.id}
+                  members={mentionMembers.filter((member) => member.active && member.id !== me.id)}
+                  onSend={(body) => run(() => addComment(task.id, body))}
+                  onAttach={editable ? (file) => uploadTaskFile(task.id, file) : undefined}
+                />
               </TabsContent>
               <TabsContent value="activity" className="pt-2">
                 <ol className="relative border-l pl-4 space-y-3">
@@ -417,7 +485,9 @@ export default function TaskDetail() {
           <Field label="Board">
             <Select value={task.boardId} disabled={!editable} onValueChange={(v) => run(() => updateTask(task.id, { boardId: v }), "ย้าย Board แล้ว")}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent>{project.boards.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent>
+              <SelectContent>{project.boards.map((b) => (
+                <SelectItem key={b.id} value={b.id} disabled={b.id !== task.boardId && !can(db, me, "createTask", project, b.id)}>{b.name}</SelectItem>
+              ))}</SelectContent>
             </Select>
           </Field>
           <Field label="งานเกิดซ้ำ">
@@ -463,7 +533,7 @@ export default function TaskDetail() {
         title={`ส่งกลับแก้ไข ${task.id}`}
         description={`ย้ายกลับไป ${revisionTo ? STATUS_LABEL[revisionTo] : ""} — ผู้รับผิดชอบจะได้รับแจ้งเตือนพร้อมเหตุผล`}
         confirmLabel="ส่งกลับแก้ไข"
-        onConfirm={(reason) => revisionTo && run(() => moveTask(task.id, revisionTo, reason), "ส่งกลับแก้ไขแล้ว")}
+        onConfirm={(reason) => revisionTo ? run(() => moveTask(task.id, revisionTo, reason), "ส่งกลับแก้ไขแล้ว") : false}
       />
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
@@ -475,7 +545,7 @@ export default function TaskDetail() {
             <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => run(() => deleteTask(task.id), "ลบงานแล้ว") && navigate(`/projects/${project.id}/board`)}
+              onClick={async () => await run(() => deleteTask(task.id), "ลบงานแล้ว") && navigate(`/projects/${project.id}/board`)}
             >
               ลบงาน
             </AlertDialogAction>

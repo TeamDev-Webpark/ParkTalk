@@ -1,3 +1,4 @@
+import { setFavoriteProject } from "@/lib/parktalk/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -24,6 +25,7 @@ import { BoardTable } from "@/components/parktalk/BoardTable";
 import { BoardTimeline } from "@/components/parktalk/BoardTimeline";
 import { EmptyState } from "@/components/parktalk/EmptyState";
 import { ReasonDialog } from "@/components/parktalk/ReasonDialog";
+import { BoardPermissionsDialog } from "@/components/parktalk/BoardPermissionsDialog";
 import { TaskCard } from "@/components/parktalk/TaskCard";
 import { TaskFormDialog } from "@/components/parktalk/TaskFormDialog";
 import { UserAvatar } from "@/components/parktalk/UserAvatar";
@@ -54,7 +56,7 @@ import {
   STATUS_TH,
   TIME_STATUS_LABEL,
 } from "@/lib/parktalk/constants";
-import { can, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import { claimTask, createBoard, createTask, moveTask, reorderList, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
@@ -64,7 +66,6 @@ import { useDragPan } from "@/lib/parktalk/useDragPan";
 import { cn } from "@/lib/utils";
 
 const ALL = "all";
-const FAV_KEY = "parktalk_fav_projects";
 
 interface Filters {
   q: string;
@@ -74,14 +75,6 @@ interface Filters {
   labels: string[];
 }
 const NO_FILTERS: Filters = { q: "", assignee: ALL, priority: ALL, time: ALL, labels: [] };
-
-function readFavs(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-}
 
 function defaultDue(status: TaskStatus) {
   const d = new Date(Date.now() + (status === "documents" ? 60 : 3) * 24 * 3600_000);
@@ -103,8 +96,9 @@ export default function ProjectBoard() {
   const [composer, setComposer] = useState<TaskStatus | null>(null);
   const [revision, setRevision] = useState<{ id: string; target: DropTarget } | null>(null);
   const [newBoardOpen, setNewBoardOpen] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [favs, setFavs] = useState<string[]>(readFavs);
+  const favs = me?.favoriteProjectIds ?? [];
 
   const project = db.projects.find((p) => p.id === id);
   const boardId = params.get("board") ?? ALL;
@@ -164,14 +158,6 @@ export default function ProjectBoard() {
     return list[i + 1]?.id ?? null;
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(FAV_KEY, JSON.stringify(favs));
-    } catch {
-      /* per-viewer convenience only */
-    }
-  }, [favs]);
-
   if (!me) return null;
   if (!project || !canViewProject(db, me, project)) {
     return (
@@ -184,21 +170,20 @@ export default function ProjectBoard() {
   }
 
   const members = project.members.map((m) => db.users.find((u) => u.id === m.userId)).filter((u) => u?.active);
-  const canCreate = can(db, me, "createTask", project);
-  const canSelfAssign = can(db, me, "selfAssign", project);
-  const canSort = can(db, me, "assignTask", project);
+  const currentBoard = boardId !== ALL ? boardId : project.boards.find((board) => can(db, me, "createTask", project, board.id))?.id;
+  const canCreate = currentBoard !== undefined && can(db, me, "createTask", project, currentBoard);
+  const canConfigure = project.boards.length > 0 && canManageBoardPermissions(me, project);
   const dragged = drag ? db.tasks.find((t) => t.id === drag.id) : null;
   const activeFilters =
     (filters.q ? 1 : 0) + (filters.assignee !== ALL ? 1 : 0) + (filters.priority !== ALL ? 1 : 0) + (filters.time !== ALL ? 1 : 0) + filters.labels.length;
   const starred = favs.includes(project.id);
   const reviewer = project.members.find((m) => m.projectRole === "leader")?.userId ?? project.members.find((m) => m.projectRole === "manager")?.userId ?? null;
-  const currentBoard = boardId !== ALL ? boardId : project.boards[0]?.id;
 
   const quickAdd = (status: TaskStatus, title: string) =>
     run(() =>
       createTask({
         projectId: project.id,
-        boardId: currentBoard,
+        boardId: currentBoard ?? "",
         title,
         description: "",
         priority: "medium",
@@ -208,9 +193,11 @@ export default function ProjectBoard() {
       }),
     );
 
+  const listTasks = (status: TaskStatus) =>
+    db.tasks.filter((t) => t.projectId === project.id && t.status === status && (boardId === ALL || t.boardId === boardId));
+
   const sortList = (status: TaskStatus, by: "due" | "priority") => {
-    const ids = db.tasks
-      .filter((t) => t.projectId === project.id && t.status === status)
+    const ids = listTasks(status)
       .sort((a, b) => (by === "due" ? a.dueDate.localeCompare(b.dueDate) : PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.dueDate.localeCompare(b.dueDate)))
       .map((t) => t.id);
     run(() => reorderList(ids), by === "due" ? "เรียงตามกำหนดส่งแล้ว" : "เรียงตาม Priority แล้ว");
@@ -282,7 +269,7 @@ export default function ProjectBoard() {
               <FilterPopover filters={filters} setFilters={setFilters} members={members.map((u) => ({ id: u!.id, name: u!.name }))} active={activeFilters} />
               <AutomationPopover isAdmin={can(db, me, "manageUsers")} />
               <button
-                onClick={() => setFavs((f) => (starred ? f.filter((x) => x !== project.id) : [...f, project.id]))}
+                onClick={() => run(() => setFavoriteProject(project.id, !starred))}
                 className="h-9 w-9 grid place-items-center rounded-lg hover:bg-white/10"
                 aria-label={starred ? "เลิกติดดาว" : "ติดดาวบอร์ดนี้"}
                 aria-pressed={starred}
@@ -297,6 +284,7 @@ export default function ProjectBoard() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {can(db, me, "createBoard", project) && <DropdownMenuItem onSelect={() => setNewBoardOpen(true)}>สร้าง Board ย่อย</DropdownMenuItem>}
+                  {canConfigure && <DropdownMenuItem onSelect={() => setPermissionsOpen(true)}>ตั้งค่าสิทธิ์บอร์ด</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => navigate(`/projects?manage=${project.id}`)}>จัดการสมาชิกและ Board</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setActivityOpen(true)}>กิจกรรมล่าสุด</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -338,6 +326,7 @@ export default function ProjectBoard() {
             <div className="h-full w-full min-w-[calc(9*9.75rem+8*0.625rem+2rem)] flex items-stretch gap-2.5 px-4 pt-3 pb-24">
               {STATUS_ORDER.map((status) => {
                 const items = tasks.filter((t) => t.status === status);
+                const canSort = listTasks(status).every((task) => can(db, me, "assignTask", project, task.boardId));
                 const over = drag?.over?.status === status;
                 const denied = dragged && over ? moveDeniedReason(db, me, dragged, status) : null;
                 const creatable = canCreate && CREATABLE_STATUSES.includes(status);
@@ -420,7 +409,7 @@ export default function ProjectBoard() {
                             task={task}
                             db={db}
                             me={me}
-                            canClaim={canSelfAssign && task.openForClaim}
+                            canClaim={task.openForClaim && can(db, me, "selfAssign", project, task.boardId)}
                             onClaim={(tid) => run(() => claimTask(tid), `รับงาน ${tid} แล้ว`)}
                             onOpen={guardClick((tid) => navigate(`/tasks/${tid}`))}
                             onPointerDown={startDrag}
@@ -473,13 +462,16 @@ export default function ProjectBoard() {
       </div>
 
       <TaskFormDialog open={createOpen} onOpenChange={setCreateOpen} projectId={project.id} boardId={boardId === ALL ? undefined : boardId} status={createStatus} />
+      {permissionsOpen && canConfigure && (
+        <BoardPermissionsDialog project={project} boardId={boardId === ALL ? undefined : boardId} onClose={() => setPermissionsOpen(false)} />
+      )}
       <ReasonDialog
         open={!!revision}
         onOpenChange={(o) => !o && setRevision(null)}
         title={`ส่งกลับแก้ไข ${revision?.id ?? ""}`}
         description={revision ? `ย้ายจาก Review กลับไป ${STATUS_LABEL[revision.target.status]} — ผู้รับผิดชอบจะได้รับแจ้งเตือนพร้อมเหตุผล` : undefined}
         confirmLabel="ส่งกลับแก้ไข"
-        onConfirm={(reason) => revision && run(() => moveTask(revision.id, revision.target.status, reason, revision.target.beforeId), "ส่งกลับแก้ไขแล้ว")}
+        onConfirm={(reason) => revision ? run(() => moveTask(revision.id, revision.target.status, reason, revision.target.beforeId), "ส่งกลับแก้ไขแล้ว") : false}
       />
       <ReasonDialog
         open={newBoardOpen}
@@ -538,14 +530,14 @@ function DockButton({ icon: Icon, label, active, onClick }: { icon: typeof Histo
   );
 }
 
-function Composer({ onAdd, onClose }: { onAdd: (title: string) => boolean; onClose: () => void }) {
+function Composer({ onAdd, onClose }: { onAdd: (title: string) => Promise<boolean>; onClose: () => void }) {
   const [text, setText] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => ref.current?.focus(), []);
-  const submit = () => {
+  const submit = async () => {
     const title = text.trim();
     if (!title) return;
-    if (onAdd(title)) {
+    if (await onAdd(title)) {
       setText("");
       ref.current?.focus();
     }

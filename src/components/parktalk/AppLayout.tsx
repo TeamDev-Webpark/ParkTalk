@@ -31,6 +31,7 @@ import { UserAvatar } from "./UserAvatar";
 import { ROLE_LABEL } from "@/lib/parktalk/constants";
 import { can } from "@/lib/parktalk/permissions";
 import { logout, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { useBackendStatus } from "@/hooks/use-backend";
 import { cn } from "@/lib/utils";
 
 export interface AppLayoutProps {
@@ -45,18 +46,14 @@ export interface AppLayoutProps {
   bare?: boolean;
 }
 
-const ADMIN_LINKS = [
-  { to: "/admin/users", label: "บัญชีผู้ใช้" },
-  { to: "/admin/permissions", label: "กำหนดสิทธิ์" },
-  { to: "/admin/settings", label: "ตั้งค่าระบบ" },
-  { to: "/admin/audit-logs", label: "ประวัติระบบ (Audit Log)" },
-];
+const adminEntry = { to: "/admin", label: "ผู้ดูแลระบบ", icon: Settings };
 
 export default function AppLayout({ children, title, subtitle, actions, contentClassName, wide, bare }: AppLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const db = useDb();
   const user = useCurrentUser();
+  const isBackendOnline = useBackendStatus();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
@@ -133,25 +130,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
 
           <nav className="hidden lg:flex items-center gap-1 ml-2" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item))}
-            {isAdmin && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                      location.pathname.startsWith("/admin") ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white",
-                    )}
-                  >
-                    <Settings className="h-4 w-4" /> ตั้งค่า <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {ADMIN_LINKS.map((l) => (
-                    <DropdownMenuItem key={l.to} onSelect={() => navigate(l.to)}>{l.label}</DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            {isAdmin && navLink(adminEntry)}
           </nav>
 
           <button
@@ -162,6 +141,21 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
             <span className="truncate">ค้นหาการ์ด งาน หรือ @สมาชิก...</span>
             <kbd className="ml-auto rounded border border-white/15 px-1.5 text-[11px]">Ctrl K</kbd>
           </button>
+
+          {isBackendOnline !== null && (
+            <div
+              className={cn(
+                "hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ml-2",
+                isBackendOnline
+                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
+                  : "bg-amber-500/10 text-amber-300 border-amber-500/25",
+              )}
+              title={isBackendOnline ? "เชื่อมต่อฐานข้อมูล PostgreSQL (ParkTalkDATA) สำเร็จ" : "เชื่อมต่อ API หรือฐานข้อมูลไม่ได้"}
+            >
+              <span className={cn("h-1.5 w-1.5 rounded-full", isBackendOnline ? "bg-emerald-400 animate-pulse" : "bg-amber-400")} />
+              {isBackendOnline ? "PostgreSQL Connected" : "API unavailable"}
+            </div>
+          )}
 
           <div className="ml-auto md:ml-2 flex items-center gap-1">
             <Button variant="ghost" size="icon" className="md:hidden text-white hover:bg-white/10" onClick={() => setSearchOpen(true)} aria-label="ค้นหา">
@@ -208,12 +202,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
           </SheetHeader>
           <nav className="mt-6 space-y-1" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item, true))}
-            {isAdmin && (
-              <>
-                <div className="pt-4 pb-1 px-3 text-xs uppercase tracking-wider text-white/40">ตั้งค่า</div>
-                {ADMIN_LINKS.map((l) => navLink({ to: l.to, label: l.label, icon: Settings }, true))}
-              </>
-            )}
+            {isAdmin && navLink(adminEntry, true)}
           </nav>
         </SheetContent>
       </Sheet>

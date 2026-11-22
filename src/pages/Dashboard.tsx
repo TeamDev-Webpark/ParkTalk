@@ -56,12 +56,13 @@ export default function Dashboard() {
 
   if (!me) return null;
 
+  const exportProjects = projects.filter((p) => can(db, me, "assignTask", p) && (projectId === "all" || p.id === projectId));
   const exportCsv = () =>
     downloadCsv(
       `parktalk-tasks-${new Date().toISOString().slice(0, 10)}.csv`,
       ["Task ID", "Project", "Board", "Title", "Status", "Priority", "Assignee", "Due Date", "Time Status", "Completed At", "Revisions"],
-      tasks.map((t) => {
-        const p = db.projects.find((x) => x.id === t.projectId);
+      tasks.filter((t) => exportProjects.some((p) => p.id === t.projectId && can(db, me, "assignTask", p, t.boardId))).map((t) => {
+        const p = exportProjects.find((x) => x.id === t.projectId);
         return [
           t.id,
           p?.name ?? "",
@@ -127,7 +128,7 @@ export default function Dashboard() {
             <SelectTrigger className="h-9 w-36 bg-card"><SelectValue /></SelectTrigger>
             <SelectContent>{Object.entries(RANGES).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
           </Select>
-          {can(db, me, "assignTask") && (
+          {exportProjects.length > 0 && (
             <Button size="sm" variant="outline" onClick={exportCsv}><Download className="h-4 w-4" /> Export CSV</Button>
           )}
         </>

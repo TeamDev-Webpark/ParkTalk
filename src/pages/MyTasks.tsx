@@ -36,7 +36,7 @@ export default function MyTasks() {
         { key: "on_track", title: "ตามแผน", tone: "text-emerald-300", items: open.filter((t) => timeStatus(t, db.settings) === "on_track") },
       ],
       claimable: db.tasks.filter(
-        (t) => !t.assigneeId && t.openForClaim && t.status !== "done" && match(t) && projects.some((p) => p.id === t.projectId && can(db, me, "selfAssign", p)),
+        (t) => !t.assigneeId && t.openForClaim && t.status !== "done" && match(t) && projects.some((p) => p.id === t.projectId && can(db, me, "selfAssign", p, t.boardId)),
       ),
       done: mine.filter((t) => t.status === "done").reverse(),
     };

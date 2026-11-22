@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { th } from "date-fns/locale";
-import { UNTIMED_STATUSES } from "./constants";
-import type { Settings, Task, TimeStatus } from "./types";
+import { UNTIMED_STATUSES } from "./constants.js";
+import type { Settings, Task, TimeStatus } from "./types.js";
 
 export const HOUR = 3600_000;
 

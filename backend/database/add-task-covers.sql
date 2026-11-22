@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS task_covers (
+    task_id VARCHAR(30) PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    attachment_id VARCHAR(36) NOT NULL REFERENCES task_attachments(id) ON DELETE CASCADE
+);

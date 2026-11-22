@@ -32,10 +32,11 @@ export interface User {
   id: string;
   name: string;
   email: string; // company email — used for login and email alerts
-  password: string; // mock only — a real backend stores a hash
+  password?: string; // Internal credential hash, omitted from API responses
   role: Role;
   department: string;
   avatarUrl?: string;
+  favoriteProjectIds?: string[];
   active: boolean;
   createdAt: string;
 }
@@ -45,9 +46,14 @@ export interface ProjectMember {
   projectRole: "manager" | "leader" | "member";
 }
 
+export type BoardAction = Extract<Action,
+  "createTask" | "editOthersTask" | "assignTask" | "selfAssign" | "updateOwnTask" | "changeDueDate" | "reviewClose"
+>;
+
 export interface Board {
   id: string;
   name: string;
+  permissions?: Record<Role, Partial<Record<BoardAction, boolean>>>;
 }
 
 export interface Project {
@@ -56,8 +62,8 @@ export interface Project {
   name: string;
   description: string;
   ownerId: string;
-  startDate: string;
-  endDate: string;
+  startDate?: string;
+  endDate?: string;
   members: ProjectMember[];
   boards: Board[];
   archived: boolean;
@@ -87,7 +93,7 @@ export interface Comment {
 
 export interface Activity {
   id: string;
-  userId: string;
+  userId: string | null;
   text: string;
   createdAt: string;
 }
@@ -113,6 +119,7 @@ export interface Task {
   inRevision: boolean; // sent back from Review, not yet re-submitted
   checklist: ChecklistItem[];
   attachments: Attachment[];
+  coverAttachmentId?: string;
   comments: Comment[];
   activity: Activity[];
   revisionCount: number;
@@ -149,7 +156,7 @@ export interface AppNotification {
 export interface EmailMessage {
   id: string;
   to: string;
-  toUserId: string;
+  toUserId: string | null;
   subject: string;
   body: string;
   createdAt: string;

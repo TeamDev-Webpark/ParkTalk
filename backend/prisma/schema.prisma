@@ -1,0 +1,308 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum user_role {
+  super_admin
+  project_manager
+  team_leader
+  developer
+}
+
+enum project_role {
+  manager
+  leader
+  member
+}
+
+enum task_status {
+  open
+  todo
+  in_progress
+  review
+  testing
+  deploy
+  done
+  standby
+  documents
+}
+
+enum task_priority {
+  critical
+  high
+  medium
+  low
+}
+
+enum time_status {
+  on_track
+  due_soon
+  overdue
+  none
+}
+
+enum recurrence_type {
+  none
+  daily
+  weekly
+  monthly
+}
+
+enum notification_type {
+  assigned
+  reassigned
+  due_changed
+  due_soon
+  overdue
+  overdue_escalation
+  review_requested
+  revision
+  approved
+  mention
+  claimed
+}
+
+enum email_status {
+  sent
+  queued
+}
+
+enum audit_entity {
+  task
+  project
+  user
+  settings
+}
+
+model users {
+  id            String         @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  name          String         @db.VarChar(150)
+  email         String         @unique @db.VarChar(255)
+  password_hash String         @db.VarChar(255)
+  role          user_role      @default(developer)
+  department    String         @default("Development") @db.VarChar(100)
+  avatar_url    String?
+  active        Boolean        @default(true)
+  created_at    DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime       @default(now()) @db.Timestamptz(6)
+
+  owned_projects     projects[]           @relation("ProjectOwner")
+  project_members    project_members[]
+  assigned_tasks     tasks[]              @relation("TaskAssignee")
+  reviewed_tasks     tasks[]              @relation("TaskReviewer")
+  created_tasks      tasks[]              @relation("TaskCreator")
+  task_collaborators task_collaborators[]
+  task_comments      task_comments[]
+  task_activities    task_activities[]
+  task_attachments   task_attachments[]
+  notifications      notifications[]
+  email_messages     email_messages[]
+  audit_logs         audit_logs[]
+}
+
+model projects {
+  id          String            @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  key         String            @unique @db.VarChar(10)
+  name        String            @db.VarChar(255)
+  description String?           @default("")
+  owner_id    String            @db.VarChar(36)
+  start_date  DateTime?         @db.Date
+  end_date    DateTime?         @db.Date
+  archived    Boolean           @default(false)
+  created_at  DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime          @default(now()) @db.Timestamptz(6)
+
+  owner       users             @relation("ProjectOwner", fields: [owner_id], references: [id])
+  boards      boards[]
+  members     project_members[]
+  tasks       tasks[]
+  counters    project_task_counters?
+}
+
+model boards {
+  id          String   @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  project_id  String   @db.VarChar(36)
+  name        String   @db.VarChar(100)
+  permissions Json?    @default("{}")
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  project     projects @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  tasks       tasks[]
+}
+
+model project_members {
+  project_id   String       @db.VarChar(36)
+  user_id      String       @db.VarChar(36)
+  project_role project_role @default(member)
+  joined_at    DateTime     @default(now()) @db.Timestamptz(6)
+
+  project      projects     @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user         users        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([project_id, user_id])
+}
+
+model project_task_counters {
+  project_id  String   @id @db.VarChar(36)
+  current_val Int      @default(0)
+  project     projects @relation(fields: [project_id], references: [id], onDelete: Cascade)
+}
+
+model tasks {
+  id             String               @id @db.VarChar(30)
+  project_id     String               @db.VarChar(36)
+  board_id       String               @db.VarChar(36)
+  title          String               @db.VarChar(255)
+  description    String?              @default("")
+  priority       task_priority        @default(medium)
+  status         task_status          @default(todo)
+  assignee_id    String?              @db.VarChar(36)
+  reviewer_id    String?              @db.VarChar(36)
+  open_for_claim Boolean              @default(false)
+  start_date     DateTime?            @db.Timestamptz(6)
+  due_date       DateTime             @db.Timestamptz(6)
+  recurrence     recurrence_type      @default(none)
+  labels         String[]             @default([])
+  list_order     Int                  @default(0)
+  approved_at    DateTime?            @db.Timestamptz(6)
+  in_revision    Boolean              @default(false)
+  revision_count Int                  @default(0)
+  created_by     String               @db.VarChar(36)
+  created_at     DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime             @default(now()) @db.Timestamptz(6)
+  completed_at   DateTime?            @db.Timestamptz(6)
+
+  project        projects             @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  board          boards               @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  assignee       users?               @relation("TaskAssignee", fields: [assignee_id], references: [id])
+  reviewer       users?               @relation("TaskReviewer", fields: [reviewer_id], references: [id])
+  creator        users                @relation("TaskCreator", fields: [created_by], references: [id])
+
+  collaborators  task_collaborators[]
+  checklists     task_checklists[]
+  attachments    task_attachments[]
+  comments       task_comments[]
+  activities     task_activities[]
+  notifications  notifications[]
+}
+
+model task_collaborators {
+  task_id  String   @db.VarChar(30)
+  user_id  String   @db.VarChar(36)
+  added_at DateTime @default(now()) @db.Timestamptz(6)
+
+  task     tasks    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user     users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([task_id, user_id])
+}
+
+model task_checklists {
+  id         String   @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  task_id    String   @db.VarChar(30)
+  text       String   @db.VarChar(255)
+  done       Boolean  @default(false)
+  item_order Int      @default(0)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  task       tasks    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+}
+
+model task_attachments {
+  id         String   @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  task_id    String   @db.VarChar(30)
+  name       String   @db.VarChar(255)
+  url        String
+  added_by   String   @db.VarChar(36)
+  added_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  task       tasks    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user       users    @relation(fields: [added_by], references: [id])
+}
+
+model task_comments {
+  id         String   @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  task_id    String   @db.VarChar(30)
+  user_id    String   @db.VarChar(36)
+  body       String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  task       tasks    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user       users    @relation(fields: [user_id], references: [id])
+}
+
+model task_activities {
+  id         String   @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  task_id    String   @db.VarChar(30)
+  user_id    String?  @db.VarChar(36)
+  text       String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  task       tasks    @relation(fields: [task_id], references: [id], onDelete: Cascade)
+  user       users?   @relation(fields: [user_id], references: [id])
+}
+
+model notifications {
+  id         String            @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  user_id    String            @db.VarChar(36)
+  type       notification_type
+  title      String            @db.VarChar(255)
+  body       String
+  task_id    String?           @db.VarChar(30)
+  is_read    Boolean           @default(false)
+  created_at DateTime          @default(now()) @db.Timestamptz(6)
+
+  user       users             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  task       tasks?            @relation(fields: [task_id], references: [id])
+}
+
+model email_messages {
+  id         String       @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  to_email   String       @db.VarChar(255)
+  to_user_id String?      @db.VarChar(36)
+  subject    String       @db.VarChar(255)
+  body       String
+  status     email_status @default(queued)
+  sent_at    DateTime?    @db.Timestamptz(6)
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+
+  user       users?       @relation(fields: [to_user_id], references: [id])
+}
+
+model audit_logs {
+  id         String       @id @default(dbgenerated("gen_random_uuid()::text")) @db.VarChar(36)
+  user_id    String?      @db.VarChar(36)
+  action     String       @db.VarChar(100)
+  entity     audit_entity
+  entity_id  String       @db.VarChar(50)
+  detail     String
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+
+  user       users?       @relation(fields: [user_id], references: [id])
+}
+
+model system_settings {
+  id                   Int      @id @default(1)
+  company_name         String   @default("ParkTalk Co., Ltd.") @db.VarChar(150)
+  email_domain         String   @default("parktalk.co") @db.VarChar(100)
+  reminder_hours       Int[]    @default([24, 48])
+  overdue_repeat_hours Int      @default(24)
+  escalate_after_hours Int      @default(48)
+  email_enabled        Boolean  @default(true)
+  working_hours_only   Boolean  @default(false)
+  work_start           String   @default("09:00") @db.VarChar(5)
+  work_end             String   @default("18:00") @db.VarChar(5)
+  permissions          Json     @default("{}")
+  updated_at           DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model sent_dedup_keys {
+  dedup_key String   @id @db.VarChar(150)
+  sent_at   DateTime @default(now()) @db.Timestamptz(6)
+}

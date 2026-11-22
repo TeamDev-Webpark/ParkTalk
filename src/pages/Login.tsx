@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { BellRing, CalendarDays, KanbanSquare, ShieldCheck } from "lucide-react";
 import { WebparkLogo } from "@/components/parktalk/ParkTalkLogo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ROLE_LABEL } from "@/lib/parktalk/constants";
-import { DEMO_PASSWORD } from "@/lib/parktalk/seed";
-import { login, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { login, restoreSession, useCurrentUser, useDb, useSessionLoading, useSessionError } from "@/lib/parktalk/store";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -18,23 +16,27 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const restoring = useSessionLoading();
+  const sessionError = useSessionError();
 
-  const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
-  if (current) return <Navigate to={from} replace />;
+  const from = (location.state as { from?: string } | null)?.from;
+  if (current) return <Navigate to={from ?? (current.role === "super_admin" ? "/admin" : "/dashboard")} replace />;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSubmitting(true);
     try {
-      const user = login(email, password);
+      const user = await login(email, password);
       toast.success(`ยินดีต้อนรับ ${user.name}`);
-      navigate(from, { replace: true });
+      navigate(from ?? (user.role === "super_admin" ? "/admin" : "/dashboard"), { replace: true });
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setSubmitting(false);
     }
   };
-
-  const demoUsers = db.users.filter((u) => u.active).slice(0, 6);
 
   return (
     <main className="min-h-screen grid lg:grid-cols-2 bg-background">
@@ -76,43 +78,27 @@ export default function Login() {
           </div>
           <div>
             <h2 className="text-3xl font-bold">เข้าสู่ระบบ</h2>
-            <p className="text-muted-foreground mt-1">ใช้บัญชีบริษัท (@{db.settings.emailDomain})</p>
+            <p className="text-muted-foreground mt-1">ใช้อีเมลที่ลงทะเบียนไว้</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div className="space-y-2">
-              <Label htmlFor="email">อีเมลบริษัท</Label>
-              <Input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={`name@${db.settings.emailDomain}`} className="h-11" required />
+              <Label htmlFor="email">อีเมล</Label>
+              <Input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">รหัสผ่าน</Label>
               <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" required />
             </div>
-            {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-            <Button type="submit" variant="hero" size="lg" className="w-full" disabled={!email || !password}>
-              เข้าสู่ระบบ
+            {(error || sessionError) && <p className="text-sm text-destructive" role="alert">{error || sessionError}</p>}
+            {sessionError && <Button type="button" variant="outline" onClick={() => void restoreSession()}>ลองเชื่อมต่ออีกครั้ง</Button>}
+            <Button type="submit" variant="hero" size="lg" className="w-full" disabled={!email || !password || submitting || restoring}>
+              {submitting || restoring ? "กำลังเชื่อมต่อ…" : "เข้าสู่ระบบ"}
             </Button>
           </form>
-
-          <div className="rounded-lg border bg-card p-4 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">บัญชีทดลอง (ข้อมูลจำลอง)</p>
-            <div className="grid gap-1.5">
-              {demoUsers.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => {
-                    setEmail(u.email);
-                    setPassword(DEMO_PASSWORD);
-                  }}
-                  className="flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted transition-colors"
-                >
-                  <span className="truncate">{u.name}</span>
-                  <span className="text-xs text-muted-foreground shrink-0 ml-2">{ROLE_LABEL[u.role]}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="text-center text-sm text-muted-foreground">
+            ยังไม่มีบัญชีใช้งาน <Link to="/register" className="font-medium text-primary hover:underline">ลงทะเบียน</Link>
+          </p>
         </div>
       </section>
     </main>

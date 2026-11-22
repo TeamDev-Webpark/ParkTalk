@@ -1,5 +1,5 @@
-import { DEFAULT_PERMISSIONS } from "./constants";
-import type { Database, Task, User } from "./types";
+import { DEFAULT_PERMISSIONS } from "@/lib/parktalk/constants";
+import type { Database, Task, User } from "@/lib/parktalk/types";
 
 /** Demo password for every seeded account (mock data only). */
 export const DEMO_PASSWORD = "parktalk123";

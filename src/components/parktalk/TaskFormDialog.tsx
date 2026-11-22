@@ -36,7 +36,10 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
   const db = useDb();
   const me = useCurrentUser();
   const projects = useMemo(
-    () => visibleProjects(db, me).filter((p) => !p.archived && can(db, me, "createTask", p)),
+    () => visibleProjects(db, me)
+      .filter((p) => !p.archived)
+      .map((p) => ({ ...p, boards: p.boards.filter((b) => can(db, me, "createTask", p, b.id)) }))
+      .filter((p) => p.boards.length > 0),
     [db, me],
   );
 
@@ -80,15 +83,15 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
 
   const project = projects.find((p) => p.id === form.projectId);
   const members = (project?.members ?? []).map((m) => db.users.find((u) => u.id === m.userId)).filter((u) => u?.active);
-  const canAssign = can(db, me, "assignTask", project);
+  const canAssign = !!project && can(db, me, "assignTask", project, form.boardId);
   const assignable = canAssign ? members : members.filter((u) => u!.id === me?.id);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     let created: Task | null = null;
-    const ok = run(() => {
-      created = createTask({
+    const ok = await run(async () => {
+      created = await createTask({
         projectId: form.projectId,
         boardId: form.boardId,
         title: form.title,
@@ -139,7 +142,11 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
               </div>
               <div className="space-y-2">
                 <Label>Board *</Label>
-                <Select value={form.boardId} onValueChange={(v) => set("boardId", v)}>
+                <Select value={form.boardId} onValueChange={(v) => setForm((f) => ({
+                  ...f,
+                  boardId: v,
+                  assigneeId: project && can(db, me, "assignTask", project, v) ? f.assigneeId : NONE,
+                }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {project?.boards.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
@@ -245,7 +252,7 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button type="submit" form="task-form" disabled={!form.title.trim() || !form.dueDate || !form.boardId}>
+          <Button type="submit" form="task-form" disabled={!form.title.trim() || !form.dueDate || !project?.boards.some((b) => b.id === form.boardId)}>
             สร้างการ์ด
           </Button>
         </DialogFooter>

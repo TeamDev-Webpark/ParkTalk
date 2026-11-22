@@ -15,20 +15,26 @@ interface Props {
   confirmLabel: string;
   singleLine?: boolean;
   /** return false to keep the dialog open */
-  onConfirm: (value: string) => boolean | void;
+  onConfirm: (value: string) => boolean | void | Promise<boolean | void>;
 }
 
 /** Small prompt for a required reason or name (reassign, revision, new board). */
 export function ReasonDialog({ open, onOpenChange, title, description, label = "เหตุผล", placeholder, confirmLabel, singleLine, onConfirm }: Props) {
   const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (open) setValue("");
   }, [open]);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!value.trim()) return;
-    if (onConfirm(value.trim()) !== false) onOpenChange(false);
+    if (!value.trim() || saving) return;
+    setSaving(true);
+    try {
+      if (await onConfirm(value.trim()) !== false) onOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -48,7 +54,7 @@ export function ReasonDialog({ open, onOpenChange, title, description, label = "
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button type="submit" form="reason-form" disabled={!value.trim()}>{confirmLabel}</Button>
+          <Button type="submit" form="reason-form" disabled={saving || !value.trim()}>{confirmLabel}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

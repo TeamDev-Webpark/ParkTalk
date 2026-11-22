@@ -6,13 +6,24 @@
 
 ## เริ่มใช้งาน
 
-```sh
-npm install
-npm run dev        # https://localhost:8080
-npm test
-```
+1. ติดตั้งด้วย `npm install` และ `npm ci --prefix backend`
+2. สร้างฐานข้อมูล PostgreSQL แล้วรัน `backend/database/schema.sql` บนฐานข้อมูลนั้น สคริปต์จะเพิ่มโครงสร้างตารางและการตั้งค่าเริ่มต้น
+3. คัดลอก `backend/.env.example` เป็น `backend/.env` แล้วตั้ง `DATABASE_URL` และ `JWT_SECRET` ขนาดอย่างน้อย 32 ไบต์
+4. หากยังไม่มี Super Admin ให้ตั้ง `PARKTALK_ADMIN_EMAIL`, `PARKTALK_ADMIN_NAME` และ `PARKTALK_ADMIN_PASSWORD` ชั่วคราวในสภาพแวดล้อมของคำสั่ง อีเมลต้องตรงกับโดเมนใน `system_settings.email_domain` แล้วรัน `npm run admin:bootstrap --prefix backend`
+5. เปิดสองเทอร์มินัล รัน `npm run server:dev` และ `npm run dev` จากโฟลเดอร์หลัก จากนั้นเปิด `https://localhost:8080`
 
-บัญชีทดลอง (ข้อมูลจำลอง) อยู่ใน `src/lib/parktalk/seed.ts` — กดเลือกได้จากหน้า Login
+ตรวจสอบ `GET /api/health` ผ่าน URL ของ frontend หรือผ่าน API ที่ `http://127.0.0.1:5000/api/health` จะได้ HTTP 200 เมื่อเชื่อมต่อฐานข้อมูลและพบการตั้งค่าระบบ หรือ HTTP 503 เมื่อฐานข้อมูลใช้การไม่ได้
+
+สำหรับฐานข้อมูลเดิม ให้รัน `backend/database/add-attachment-files.sql` ก่อนเปิดอัปโหลดไฟล์ในงาน ระบบเก็บไฟล์ใน PostgreSQL และรองรับไฟล์ขนาดสูงสุด 10 MB ต่อไฟล์
+รัน `backend/database/add-task-covers.sql` เพื่อเปิดใช้งานภาพปกการ์ดบนบอร์ด
+
+สำหรับ deployment ให้ตั้ง reverse proxy ของ frontend ให้ส่ง `/api` ไปที่ backend หากแยก origin ให้ตั้ง `VITE_API_BASE_URL` (รวม `/api`) ก่อน build และเพิ่ม origin ของ frontend ใน `CORS_ORIGINS` ฝั่ง backend
+
+### ฐานข้อมูลที่เคยใช้ Demo
+
+รัน `backend/database/schema.sql` เพื่อเพิ่มตารางรายการโปรดสำหรับฐานข้อมูลเดิม สร้างหรือยืนยันบัญชีผู้ดูแลจริง แล้วสำรองฐานข้อมูลและรัน `backend/database/remove-demo.sql` บนฐานข้อมูลที่ต้องการล้าง สคริปต์ใช้รหัสและข้อมูลจาก seed เดิม พร้อมตรวจข้อมูลที่เชื่อมโยงก่อนลบ ถ้าบัญชีตัวอย่างยังถูกอ้างอิงอยู่ สคริปต์จะปิดบัญชีและเก็บรายการอ้างอิงไว้
+
+ข้อมูลจาก localStorage รุ่นเก่าจะไม่ถูกโหลดเข้าระบบใหม่หรืออัปโหลดเอง เพราะอาจมีทั้งข้อมูลจริงและข้อมูลตัวอย่างในคีย์เดียวกัน
 
 ## หน้าจอ
 
@@ -39,13 +50,9 @@ npm test
 
 ## โครงสร้าง
 
-- `src/lib/parktalk/store.ts` — แหล่งข้อมูลเดียวของทุกหน้าจอ (localStorage), ตรวจสิทธิ์ทุก action, Audit Log, แจ้งเตือน + อีเมลแบบกันส่งซ้ำ, Deadline Monitor
-- `src/lib/parktalk/permissions.ts` — Role & Permission Matrix และกฎการย้ายสถานะ
-- `src/components/parktalk/` — Layout, การ์ดงาน, ฟอร์ม, Badge
+- `src/lib/parktalk/store.ts` จัดการเซสชันและโหลดข้อมูลผ่าน `/api/workspace` คำสั่งแก้ไขใช้ `POST /api/workspace/actions/:name`
+- `src/lib/parktalk/domain.ts` และ `permissions.ts` กำหนดกฎงานและสิทธิ์ที่ backend ใช้ตรวจสอบก่อนบันทึก
+- `backend/src/lib/workspace-db.ts` อ่านและเขียนข้อมูลตามตาราง PostgreSQL ภายในธุรกรรมเดียว
+- ตัวตรวจงานใกล้ครบกำหนดทำงานจาก backend ทุก 1 นาที อีเมลที่เปิดใช้งานจะเข้าคิวในฐานข้อมูลและต้องมีตัวส่ง SMTP เพื่อจัดส่งจริง
 
-## ข้อจำกัดของรุ่นนี้ (frontend + mock)
-
-- ข้อมูลเก็บใน localStorage ของเบราว์เซอร์ ยังไม่มี backend / ฐานข้อมูลกลาง
-- อีเมลแสดงเป็นกล่องจดหมายออกในระบบ ยังไม่ส่งผ่าน SMTP จริง
-- Deadline Monitor ทำงานทุก 1 นาทีขณะเปิดแอปอยู่ — เมื่อมี backend ต้องย้ายไปเป็น cron ฝั่ง server เพื่อให้ทำงานแม้ไม่มีใครเปิดระบบ
-- การตรวจสิทธิ์อยู่ใน `store.ts` ซึ่งเขียนแบบเดียวกับ API — ตอนทำ backend ให้ย้ายไปบังคับใช้ฝั่ง server
+ทดสอบด้วย `npm test` และ build ด้วย `npm run build` กับ `npm run build:backend`

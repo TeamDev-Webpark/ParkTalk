@@ -1,4 +1,4 @@
-import type { Action, Priority, Role, TaskStatus, TimeStatus, Recurrence } from "./types";
+import type { Action, Priority, Role, TaskStatus, TimeStatus, Recurrence } from "./types.js";
 
 export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Super Admin",
@@ -8,6 +8,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const ROLES: Role[] = ["super_admin", "project_manager", "team_leader", "developer"];
+export const CONFIGURABLE_ROLES = ROLES.filter((role) => role !== "super_admin");
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
   open: "Open",
@@ -164,4 +165,5 @@ export const DEFAULT_PERMISSIONS: Record<Role, Record<Action, boolean>> = {
 };
 
 /** Actions that can never be removed from Super Admin (prevents lock-out). */
-export const LOCKED_SUPER_ADMIN_ACTIONS: Action[] = ["manageUsers", "viewAllProjects"];
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const IMAGE_ATTACHMENT_EXTENSION = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;

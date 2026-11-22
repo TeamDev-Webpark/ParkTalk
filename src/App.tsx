@@ -3,8 +3,11 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "rea
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
-import { runDeadlineCheck, useCurrentUser } from "./lib/parktalk/store";
+import AdminLayout from "./components/parktalk/AdminLayout";
+import { refreshWorkspace, restoreSession, useCurrentUser, useDb, useSessionLoading } from "./lib/parktalk/store";
+import { can } from "./lib/parktalk/permissions";
 import Login from "./pages/Login.tsx";
+import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard.tsx";
 import MyTasks from "./pages/MyTasks.tsx";
 import Projects from "./pages/Projects.tsx";
@@ -15,43 +18,48 @@ import CalendarPage from "./pages/CalendarPage.tsx";
 import Notifications from "./pages/Notifications.tsx";
 import ProfileSettings from "./pages/ProfileSettings.tsx";
 import AdminUsers from "./pages/admin/AdminUsers.tsx";
+import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
 import AdminPermissions from "./pages/admin/AdminPermissions.tsx";
 import AdminSettings from "./pages/admin/AdminSettings.tsx";
 import AdminAuditLogs from "./pages/admin/AdminAuditLogs.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
-const DEADLINE_CHECK_MS = 60_000;
-
-/**
- * Deadline monitor. In this frontend-only build it runs while any tab is open,
- * whether or not anyone is logged in; with a backend it moves to a server cron.
- */
-function useDeadlineMonitor() {
-  useEffect(() => {
-    runDeadlineCheck();
-    const timer = window.setInterval(runDeadlineCheck, DEADLINE_CHECK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
-}
-
 /** Sends anyone not logged in to /login, remembering where they were going. */
 function RequireAuth() {
   const user = useCurrentUser();
   const location = useLocation();
+  const loading = useSessionLoading();
+  if (loading) return <main className="p-6" role="status">กำลังโหลดข้อมูล…</main>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
 }
 
+function RequireAdmin() {
+  const db = useDb();
+  const user = useCurrentUser();
+  return can(db, user, "manageUsers") ? <AdminLayout /> : <Navigate to="/dashboard" replace />;
+}
+
 const App = () => {
-  useDeadlineMonitor();
+  useEffect(() => {
+    void restoreSession();
+    const refresh = () => { if (!document.hidden) refreshWorkspace(); };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
   return (
     <TooltipProvider>
       <Sonner theme="dark" richColors position="top-right" />
       <ErrorBoundary>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
             <Route element={<RequireAuth />}>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/my-tasks" element={<MyTasks />} />
@@ -62,10 +70,13 @@ const App = () => {
               <Route path="/calendar" element={<CalendarPage />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/profile" element={<ProfileSettings />} />
-              <Route path="/admin/users" element={<AdminUsers />} />
-              <Route path="/admin/permissions" element={<AdminPermissions />} />
-              <Route path="/admin/settings" element={<AdminSettings />} />
-              <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
+              <Route path="/admin" element={<RequireAdmin />}>
+                <Route index element={<AdminDashboard />} />
+                <Route path="users" element={<AdminUsers />} />
+                <Route path="permissions" element={<AdminPermissions />} />
+                <Route path="settings" element={<AdminSettings />} />
+                <Route path="audit-logs" element={<AdminAuditLogs />} />
+              </Route>
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

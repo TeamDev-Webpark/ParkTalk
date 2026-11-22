@@ -57,7 +57,7 @@ export default function ProfileSettings() {
     setSavingAvatar(true);
     try {
       const avatarUrl = await prepareAvatar(file);
-      run(() => updateProfileAvatar(userId, avatarUrl), "บันทึกรูปโปรไฟล์แล้ว");
+      await run(() => updateProfileAvatar(userId, avatarUrl), "บันทึกรูปโปรไฟล์แล้ว");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "อัปโหลดรูปโปรไฟล์ไม่ได้");
     } finally {
@@ -71,14 +71,14 @@ export default function ProfileSettings() {
     run(() => updateProfile(String(values.get("name")), String(values.get("department"))), "บันทึกโปรไฟล์แล้ว");
   }
 
-  function savePassword(event: FormEvent<HTMLFormElement>) {
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
     const password = String(values.get("newPassword"));
-    const saved = run(() => {
+    const saved = await run(async () => {
       if (password !== values.get("confirmPassword")) throw new Error("รหัสผ่านใหม่กับรหัสผ่านยืนยันไม่ตรงกัน");
-      changePassword(String(values.get("currentPassword")), password);
+      await changePassword(String(values.get("currentPassword")), password);
     }, "เปลี่ยนรหัสผ่านแล้ว");
     if (saved) form.reset();
   }

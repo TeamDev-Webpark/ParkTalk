@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, CheckSquare, Clock, Flame, GripVertical, Hand, MessageSquare, Paperclip, RotateCcw } from "lucide-react";
 import { UserAvatar } from "./UserAvatar";
+import { AttachmentThumbnail } from "./AttachmentPreview";
 import { labelOf } from "@/lib/parktalk/constants";
 import { fmtShort, relativeDue, timeStatus } from "@/lib/parktalk/time";
 import type { Database, Task, User } from "@/lib/parktalk/types";
@@ -26,7 +27,8 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
   const ts = timeStatus(task, db.settings);
   const done = task.status === "done";
   const checked = task.checklist.filter((c) => c.done).length;
-  const cover = task.attachments.find((a) => IMAGE_RE.test(a.url));
+  const uploadedCover = task.attachments.find((attachment) => attachment.id === task.coverAttachmentId);
+  const cover = uploadedCover ?? task.attachments.find((a) => IMAGE_RE.test(a.url));
   const project = showProject ? db.projects.find((p) => p.id === task.projectId) : null;
   const mine = task.assigneeId === me.id;
 
@@ -60,7 +62,9 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
     >
       {cover && (
         <div className="p-2 pb-0">
-          <img src={cover.url} alt="" className="w-full h-20 object-cover rounded-md bg-white" loading="lazy" draggable={false} />
+          {uploadedCover ? <AttachmentThumbnail attachment={uploadedCover} cover /> : (
+            <img src={cover.url} alt="" className="w-full h-20 object-cover rounded-md bg-white" loading="lazy" draggable={false} />
+          )}
         </div>
       )}
       <div className={cn("relative px-2 py-2.5 space-y-1.5", spacious && "px-4 py-4 space-y-2")}>

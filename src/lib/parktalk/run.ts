@@ -1,9 +1,9 @@
 import { toast } from "sonner";
 
 /** Runs a store action and shows its outcome as a toast. Returns true on success. */
-export function run(action: () => unknown, success?: string): boolean {
+export async function run(action: () => unknown, success?: string): Promise<boolean> {
   try {
-    action();
+    await action();
     if (success) toast.success(success);
     return true;
   } catch (err) {

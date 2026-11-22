@@ -1,21 +1,25 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { can, moveDeniedReason, moveKind } from "@/lib/parktalk/permissions";
-import { createSeed, DEMO_PASSWORD } from "@/lib/parktalk/seed";
+import { createSeed, DEMO_PASSWORD } from "./fixtures";
 import {
   assignTask,
   changePassword,
   claimTask,
   createTask,
+  deleteProject,
   getDb,
   login,
   logout,
   moveTask,
   resetDemoData,
   resetPassword,
-  runDeadlineCheckOn,
+  setBoardPermission,
+  updateTask,
+  updateSettings,
   updateProfile,
   updateUser,
-} from "@/lib/parktalk/store";
+} from "./domain-fixture";
+import { createActions, runDeadlineCheckOn } from "@/lib/parktalk/domain";
 
 const H = 3600_000;
 
@@ -39,6 +43,23 @@ describe("permissions", () => {
     expect(can(db, admin, "assignTask", p2)).toBe(true);
   });
 
+  it("reserves Super Admin permissions at both scopes, including with saved overrides", () => {
+    const state = createSeed();
+    const [admin] = state.users;
+    const [project] = state.projects;
+    const [board] = project.boards;
+    state.settings.permissions.super_admin.createProject = false;
+    board.permissions = { ...state.settings.permissions, super_admin: { createTask: false } };
+    const actions = createActions(state, admin.id, { hash: String, verify: (value, hash) => value === hash });
+
+    expect(can(state, admin, "createProject")).toBe(true);
+    expect(can(state, admin, "createTask", project, board.id)).toBe(true);
+    expect(() => actions.setPermission("super_admin", "createProject", false)).toThrow();
+    expect(() => actions.setBoardPermission(project.id, board.id, "super_admin", "createTask", false)).toThrow();
+    actions.setBoardPermission(project.id, board.id, "developer", "createTask", false);
+    expect(board.permissions.developer.createTask).toBe(false);
+  });
+
   it("requires Review before Testing/Deploy/Done when a reviewer is set", () => {
     const t = db.tasks.find((x) => x.id === "PT-4")!; // in_progress, reviewer = lead
     expect(moveDeniedReason(db, lead, t, "testing")).toMatch(/Review/);
@@ -59,6 +80,60 @@ describe("store actions", () => {
     localStorage.clear();
     resetDemoData();
     logout();
+  });
+
+  it("lets a project manager delete their project and cleans up pending notices without affecting other projects", () => {
+    login("lead@parktalk.co", DEMO_PASSWORD);
+    expect(() => deleteProject("P1")).toThrow();
+
+    login("admin@parktalk.co", DEMO_PASSWORD);
+    updateSettings({ emailEnabled: true, workingHoursOnly: true, workStart: "00:00", workEnd: "00:00" });
+    login("pm@parktalk.co", DEMO_PASSWORD);
+    const input = { title: "ทดสอบลบโครงการ", description: "", priority: "low" as const, assigneeId: "U4", dueDate: new Date(Date.now() + H).toISOString() };
+    const deletedTask = createTask({ ...input, projectId: "P1", boardId: "B1" });
+    const otherTask = createTask({ ...input, projectId: "P2", boardId: "B4" });
+    const queued = getDb().emails.find((email) => email.status === "queued" && email.body.includes(`/tasks/${deletedTask.id}\n`));
+    expect(queued).toBeDefined();
+
+    deleteProject("P1");
+
+    const db = getDb();
+    expect(db.projects.map((project) => project.id)).toEqual(["P2"]);
+    expect(db.tasks.some((task) => task.projectId === "P1")).toBe(false);
+    expect(db.tasks.some((task) => task.id === otherTask.id)).toBe(true);
+    expect(db.notifications.some((notice) => notice.taskId === deletedTask.id)).toBe(false);
+    expect(db.notifications.some((notice) => notice.taskId === otherTask.id)).toBe(true);
+    expect(db.emails.some((email) => email.id === queued?.id)).toBe(false);
+    expect(db.emails.some((email) => email.body.includes(`/tasks/${otherTask.id}\n`))).toBe(true);
+    expect(db.auditLogs[0]).toMatchObject({ action: "delete", entity: "project", entityId: "P1" });
+  });
+
+  it("enforces permissions independently on each board and checks the destination of a transfer", () => {
+    const input = {
+      projectId: "P1", boardId: "B2", title: "Board permission check", description: "",
+      priority: "low" as const, dueDate: new Date(Date.now() + H).toISOString(),
+    };
+    login("pm@parktalk.co", DEMO_PASSWORD);
+    setBoardPermission("P1", "B1", "developer", "createTask", false);
+    setBoardPermission("P1", "B2", "developer", "assignTask", true);
+    login("dev1@parktalk.co", DEMO_PASSWORD);
+    expect(() => setBoardPermission("P1", "B1", "developer", "createTask", true)).toThrow();
+    expect(() => createTask({ ...input, boardId: "B1" })).toThrow();
+    const task = createTask(input);
+    expect(() => updateTask(task.id, { boardId: "B1" })).toThrow();
+    assignTask(task.id, "U5", "");
+    expect(getDb().tasks.find((entry) => entry.id === task.id)).toMatchObject({ boardId: "B2", assigneeId: "U5" });
+    expect(() => assignTask("PT-4", "U5", "x")).toThrow();
+    expect(getDb().auditLogs.some((log) => log.action === "permission")).toBe(true);
+  });
+
+  it("applies explicit board settings with default permissions on other boards", () => {
+    login("pm@parktalk.co", DEMO_PASSWORD);
+    setBoardPermission("P1", "B1", "developer", "createTask", false);
+    const developer = login("dev1@parktalk.co", DEMO_PASSWORD);
+    const db = getDb();
+    expect(can(db, developer, "createTask", db.projects[0], "B1")).toBe(false);
+    expect(can(db, developer, "createTask", db.projects[0], "B2")).toBe(true);
   });
 
   it("notifies old and new assignee on reassignment with reason", () => {
@@ -165,16 +240,10 @@ describe("deadline monitor", () => {
     expect(db.notifications.filter((n) => n.type === "overdue" && n.taskId === "PT-5").length).toBe(2); // daily repeat
   });
 
-  it("queues email outside working hours and flushes later", () => {
+  it("keeps deadline email queued until delivery", () => {
     const db = createSeed();
-    db.settings.workingHoursOnly = true;
-    const sunday = new Date("2026-11-22T10:00:00").getTime();
-    runDeadlineCheckOn(db, sunday);
-    // seed due dates are relative to real now, so only check queue behaviour
-    db.emails.push({ id: "x", to: "a", toUserId: "U4", subject: "s", body: "b", createdAt: "", status: "queued", sentAt: null });
-    runDeadlineCheckOn(db, sunday);
-    expect(db.emails.find((e) => e.id === "x")!.status).toBe("queued");
-    runDeadlineCheckOn(db, new Date("2026-11-23T10:00:00").getTime()); // Monday
-    expect(db.emails.find((e) => e.id === "x")!.status).toBe("sent");
+    runDeadlineCheckOn(db);
+    expect(db.emails.length).toBeGreaterThan(0);
+    expect(db.emails.every((email) => email.status === "queued" && email.sentAt === null)).toBe(true);
   });
 });

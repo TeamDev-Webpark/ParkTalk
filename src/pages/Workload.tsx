@@ -38,7 +38,10 @@ export default function Workload() {
       .map((id) => db.users.find((u) => u.id === id))
       .filter((u) => u && u.active)
       .map((u) => {
-        const open = db.tasks.filter((t) => ps.some((p) => p.id === t.projectId) && t.assigneeId === u!.id && !["done", "documents"].includes(t.status));
+        const open = db.tasks.filter((t) =>
+          ps.some((p) => p.id === t.projectId && can(db, me, "assignTask", p, t.boardId)) &&
+          t.assigneeId === u!.id && !["done", "documents"].includes(t.status),
+        );
         const byStatus = Object.fromEntries(Object.keys(BAR).map((s) => [s, open.filter((t) => t.status === s).length])) as Record<string, number>;
         return {
           user: u!,
@@ -50,7 +53,7 @@ export default function Workload() {
         };
       })
       .sort((a, b) => b.open.length - a.open.length);
-  }, [db, projects, projectId]);
+  }, [db, me, projects, projectId]);
 
   if (!me) return null;
   const max = Math.max(1, ...rows.map((r) => r.open.length));
