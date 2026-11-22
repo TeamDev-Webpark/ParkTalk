@@ -60,6 +60,7 @@ import {
   claimTask,
   deleteTask,
   moveTask,
+  moveTaskToList,
   removeAttachment,
   setTaskCover,
   uploadTaskFile,
@@ -136,6 +137,7 @@ export default function TaskDetail() {
     }
   }
   const editable = canEditTask(db, me, task);
+  const boardLists = project.boards.find((board) => board.id === task.boardId)?.lists ?? [];
   const canAssign = can(db, me, "assignTask", project, task.boardId);
   const canDue = can(db, me, "changeDueDate", project, task.boardId);
   const canDelete = canDeleteTask(db, me, project, task);
@@ -490,6 +492,20 @@ export default function TaskDetail() {
               ))}</SelectContent>
             </Select>
           </Field>
+          {boardLists.length > 0 && (
+            <Field label="ลิสต์">
+              <Select value={task.listId ?? NONE} disabled={!editable} onValueChange={(value) => run(
+                () => value === NONE ? moveTask(task.id, task.status, "", null, true) : moveTaskToList(task.id, value, null),
+                "ย้ายการ์ดแล้ว",
+              )}>
+                <SelectTrigger className="h-9" aria-label="เลือกลิสต์"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>ลิสต์ตามสถานะ ({STATUS_LABEL[task.status]})</SelectItem>
+                  {boardLists.map((list) => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           <Field label="งานเกิดซ้ำ">
             <Select value={task.recurrence} disabled={!editable} onValueChange={(v) => run(() => updateTask(task.id, { recurrence: v as Recurrence }))}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>

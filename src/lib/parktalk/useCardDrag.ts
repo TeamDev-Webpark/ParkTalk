@@ -3,6 +3,7 @@ import type { Task, TaskStatus } from "./types";
 
 export interface DropTarget {
   status: TaskStatus;
+  listId?: string;
   beforeId: string | null;
 }
 
@@ -49,7 +50,7 @@ export function useCardDrag(scrollerRef: React.RefObject<HTMLElement>, onDrop: (
       const r = c.getBoundingClientRect();
       return y < r.top + r.height / 2;
     });
-    return { status, beforeId: before?.dataset.card ?? null };
+    return { status, listId: el.dataset.customList, beforeId: before?.dataset.card ?? null };
   };
 
   const autoScroll = useCallback(() => {

@@ -4,6 +4,7 @@ import { BellRing, CalendarDays, KanbanSquare, ShieldCheck } from "lucide-react"
 import { WebparkLogo } from "@/components/parktalk/ParkTalkLogo";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login, restoreSession, useCurrentUser, useDb, useSessionLoading, useSessionError } from "@/lib/parktalk/store";
@@ -15,6 +16,7 @@ export default function Login() {
   const current = useCurrentUser();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const restoring = useSessionLoading();
@@ -28,7 +30,7 @@ export default function Login() {
     setError("");
     setSubmitting(true);
     try {
-      const user = await login(email, password);
+      const user = await login(email, password, remember);
       toast.success(`ยินดีต้อนรับ ${user.name}`);
       navigate(from ?? (user.role === "super_admin" ? "/admin" : "/dashboard"), { replace: true });
     } catch (err) {
@@ -91,6 +93,10 @@ export default function Login() {
               <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" required />
             </div>
             {(error || sessionError) && <p className="text-sm text-destructive" role="alert">{error || sessionError}</p>}
+            <div className="flex items-center gap-2">
+              <Checkbox id="remember-login" checked={remember} disabled={submitting || restoring} onCheckedChange={(checked) => setRemember(checked === true)} />
+              <Label htmlFor="remember-login" className="cursor-pointer">จดจำการเข้าสู่ระบบ</Label>
+            </div>
             {sessionError && <Button type="button" variant="outline" onClick={() => void restoreSession()}>ลองเชื่อมต่ออีกครั้ง</Button>}
             <Button type="submit" variant="hero" size="lg" className="w-full" disabled={!email || !password || submitting || restoring}>
               {submitting || restoring ? "กำลังเชื่อมต่อ…" : "เข้าสู่ระบบ"}

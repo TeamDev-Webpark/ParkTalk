@@ -58,7 +58,8 @@ import {
 } from "@/lib/parktalk/constants";
 import { can, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
-import { claimTask, createBoard, createTask, moveTask, reorderList, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { claimTask, createBoard, createBoardList, createTask, moveTask, moveTaskToList, reorderList, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { canEditTask } from "@/lib/parktalk/permissions";
 import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
 import type { Priority, Task, TaskStatus, TimeStatus } from "@/lib/parktalk/types";
 import { useCardDrag, type DropTarget } from "@/lib/parktalk/useCardDrag";
@@ -93,7 +94,8 @@ export default function ProjectBoard() {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [createOpen, setCreateOpen] = useState(false);
   const [createStatus, setCreateStatus] = useState<TaskStatus>("todo");
-  const [composer, setComposer] = useState<TaskStatus | null>(null);
+  const [composer, setComposer] = useState<string | null>(null);
+  const [newListOpen, setNewListOpen] = useState(false);
   const [revision, setRevision] = useState<{ id: string; target: DropTarget } | null>(null);
   const [newBoardOpen, setNewBoardOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
@@ -140,20 +142,25 @@ export default function ProjectBoard() {
   function requestMove(taskId: string, target: DropTarget) {
     const task = db.tasks.find((t) => t.id === taskId);
     if (!task || !me) return;
+    if (target.listId) {
+      const listId = target.listId;
+      void run(() => moveTaskToList(taskId, listId, target.beforeId), "ย้ายการ์ดแล้ว");
+      return;
+    }
     const denied = moveDeniedReason(db, me, task, target.status);
     if (denied) return void run(() => { throw new Error(denied); });
     if (moveKind(task, target.status) === "revision") return setRevision({ id: taskId, target });
-    const sameSpot = task.status === target.status && (target.beforeId ?? null) === nextIdAfter(taskId, target.status);
+    const sameSpot = !task.listId && task.status === target.status && (target.beforeId ?? null) === nextIdAfter(taskId, target.status);
     if (sameSpot) return;
     run(
-      () => moveTask(taskId, target.status, "", target.beforeId),
+      () => moveTask(taskId, target.status, "", target.beforeId, true),
       task.status === target.status ? undefined : `${taskId} → ${STATUS_LABEL[target.status]}`,
     );
   }
 
   // card currently right after `taskId` in its list (to skip no-op drops)
   const nextIdAfter = (taskId: string, status: TaskStatus) => {
-    const list = db.tasks.filter((t) => t.projectId === project?.id && t.status === status).sort((a, b) => a.order - b.order);
+    const list = db.tasks.filter((t) => t.projectId === project?.id && !t.listId && t.status === status && (boardId === ALL || t.boardId === boardId)).sort((a, b) => a.order - b.order);
     const i = list.findIndex((t) => t.id === taskId);
     return list[i + 1]?.id ?? null;
   };
@@ -173,17 +180,26 @@ export default function ProjectBoard() {
   const currentBoard = boardId !== ALL ? boardId : project.boards.find((board) => can(db, me, "createTask", project, board.id))?.id;
   const canCreate = currentBoard !== undefined && can(db, me, "createTask", project, currentBoard);
   const canConfigure = project.boards.length > 0 && canManageBoardPermissions(me, project);
+  const listBoard = boardId === ALL ? project.boards[0] : project.boards.find((board) => board.id === boardId);
+  const customLists = project.boards
+    .filter((board) => boardId === ALL || board.id === boardId)
+    .flatMap((board) => (board.lists ?? []).map((list) => ({ ...list, boardId: board.id, boardName: board.name })));
+  const columns = [
+    ...STATUS_ORDER.map((status) => ({ id: status, status, name: STATUS_LABEL[status], custom: undefined })),
+    ...customLists.map((list) => ({ id: list.id, status: "open" as const, name: list.name, custom: list })),
+  ];
   const dragged = drag ? db.tasks.find((t) => t.id === drag.id) : null;
   const activeFilters =
     (filters.q ? 1 : 0) + (filters.assignee !== ALL ? 1 : 0) + (filters.priority !== ALL ? 1 : 0) + (filters.time !== ALL ? 1 : 0) + filters.labels.length;
   const starred = favs.includes(project.id);
   const reviewer = project.members.find((m) => m.projectRole === "leader")?.userId ?? project.members.find((m) => m.projectRole === "manager")?.userId ?? null;
 
-  const quickAdd = (status: TaskStatus, title: string) =>
+  const quickAdd = (status: TaskStatus, title: string, custom?: typeof customLists[number]) =>
     run(() =>
       createTask({
         projectId: project.id,
-        boardId: currentBoard ?? "",
+        boardId: custom?.boardId ?? currentBoard ?? "",
+        listId: custom?.id,
         title,
         description: "",
         priority: "medium",
@@ -193,11 +209,11 @@ export default function ProjectBoard() {
       }),
     );
 
-  const listTasks = (status: TaskStatus) =>
-    db.tasks.filter((t) => t.projectId === project.id && t.status === status && (boardId === ALL || t.boardId === boardId));
+  const listTasks = (status: TaskStatus, listId?: string) =>
+    db.tasks.filter((t) => t.projectId === project.id && t.listId === listId && (listId || t.status === status) && (boardId === ALL || t.boardId === boardId));
 
-  const sortList = (status: TaskStatus, by: "due" | "priority") => {
-    const ids = listTasks(status)
+  const sortList = (status: TaskStatus, by: "due" | "priority", listId?: string) => {
+    const ids = listTasks(status, listId)
       .sort((a, b) => (by === "due" ? a.dueDate.localeCompare(b.dueDate) : PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || a.dueDate.localeCompare(b.dueDate)))
       .map((t) => t.id);
     run(() => reorderList(ids), by === "due" ? "เรียงตามกำหนดส่งแล้ว" : "เรียงตาม Priority แล้ว");
@@ -249,7 +265,7 @@ export default function ProjectBoard() {
                   role="tab"
                   aria-selected={boardId === b.id}
                   onClick={() => setParam("board", b.id === ALL ? null : b.id)}
-                  className={cn("px-2.5 py-1 rounded-md text-xs font-medium", boardId === b.id ? "bg-white/15 text-white" : "text-white/60 hover:text-white")}
+                  className={cn("px-3 py-1.5 rounded-md text-sm font-medium", boardId === b.id ? "bg-white/15 text-white" : "text-white/70 hover:text-white")}
                 >
                   {b.name}
                 </button>
@@ -323,13 +339,15 @@ export default function ProjectBoard() {
           </div>
         ) : (
           <div ref={scrollerRef} className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden scroll-thin cursor-grab">
-            <div className="h-full w-full min-w-[calc(9*9.75rem+8*0.625rem+2rem)] flex items-stretch gap-2.5 px-4 pt-3 pb-24">
-              {STATUS_ORDER.map((status) => {
-                const items = tasks.filter((t) => t.status === status);
-                const canSort = listTasks(status).every((task) => can(db, me, "assignTask", project, task.boardId));
-                const over = drag?.over?.status === status;
-                const denied = dragged && over ? moveDeniedReason(db, me, dragged, status) : null;
-                const creatable = canCreate && CREATABLE_STATUSES.includes(status);
+            <div className="flex h-full w-max min-w-full items-stretch gap-3 px-4 pt-3 pb-24">
+              {columns.map(({ id: columnId, status, name, custom }) => {
+                const items = tasks.filter((t) => t.listId === custom?.id && (custom || t.status === status));
+                const canSort = listTasks(status, custom?.id).every((task) => can(db, me, "assignTask", project, task.boardId));
+                const over = !!drag?.over && (drag.over.listId ?? drag.over.status) === columnId;
+                const denied = dragged && over ? custom
+                  ? dragged.boardId !== custom.boardId || !canEditTask(db, me, dragged) ? "ย้ายได้เฉพาะการ์ดที่แก้ไขได้ในบอร์ดเดียวกัน" : null
+                  : moveDeniedReason(db, me, dragged, status) : null;
+                const creatable = custom ? can(db, me, "createTask", project, custom.boardId) : canCreate && CREATABLE_STATUSES.includes(status);
                 const showPlaceholder = drag && over && !denied;
                 const placeholder = showPlaceholder ? (
                   <div
@@ -340,7 +358,7 @@ export default function ProjectBoard() {
                     <span className="flex flex-col items-center gap-1">
                       <ArrowDownToLine className="h-5 w-5 text-primary" />
                       วางการ์ดที่นี่
-                      <span className="text-xs text-white/60">เพื่อย้ายงานมา {STATUS_LABEL[status]}</span>
+                      <span className="text-xs text-white/60">เพื่อย้ายงานมา {name}</span>
                     </span>
                   </div>
                 ) : null;
@@ -350,35 +368,36 @@ export default function ProjectBoard() {
 
                 return (
                   <section
-                    key={status}
+                    key={columnId}
                     data-list={status}
-                    aria-label={`${STATUS_LABEL[status]} ${items.length} การ์ด`}
+                    data-custom-list={custom?.id}
+                    aria-label={`${name} ${items.length} การ์ด`}
                     className={cn(
-                      "flex-1 basis-0 min-w-[9.75rem] max-w-[22rem] h-full flex flex-col rounded-xl bg-[hsl(222_58%_8%/0.9)] border border-white/5 shadow-card",
+                      "flex h-full w-60 shrink-0 flex-col rounded-xl border border-white/5 bg-[hsl(222_58%_8%/0.9)] shadow-card sm:w-64 xl:w-72",
                       denied && "ring-2 ring-red-500/60",
                     )}
                   >
-                    <header className="shrink-0 px-3 pt-3 pb-2 flex items-start justify-between gap-2">
+                    <header className="shrink-0 px-4 pt-4 pb-3 flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h2 className="font-semibold">{STATUS_LABEL[status]}</h2>
-                        <p className="text-xs text-white/55">{items.length} {STATUS_TH[status]}</p>
+                        <h2 className="break-words text-lg font-semibold leading-snug">{name}</h2>
+                        <p className="mt-1 text-sm text-white/70">{items.length} {custom ? `การ์ด${boardId === ALL && project.boards.length > 1 ? ` · ${custom.boardName}` : ""}` : STATUS_TH[status]}</p>
                       </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <button className="h-7 w-7 grid place-items-center rounded-md hover:bg-white/10 text-white/70" aria-label={`เมนูลิสต์ ${STATUS_LABEL[status]}`}>
+                          <button className="h-7 w-7 grid place-items-center rounded-md hover:bg-white/10 text-white/70" aria-label={`เมนูลิสต์ ${name}`}>
                             <MoreHorizontal className="h-4 w-4" />
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          {creatable && <DropdownMenuItem onSelect={() => setComposer(status)}>เพิ่มการ์ด</DropdownMenuItem>}
-                          {creatable && (
+                          {creatable && <DropdownMenuItem onSelect={() => setComposer(columnId)}>เพิ่มการ์ด</DropdownMenuItem>}
+                          {creatable && !custom && (
                             <DropdownMenuItem onSelect={() => { setCreateStatus(status); setCreateOpen(true); }}>สร้างการ์ดแบบละเอียด</DropdownMenuItem>
                           )}
                           {canSort && items.length > 1 && (
                             <>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem onSelect={() => sortList(status, "due")}>เรียงตามกำหนดส่ง</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => sortList(status, "priority")}>เรียงตาม Priority</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => sortList(status, "due", custom?.id)}>เรียงตามกำหนดส่ง</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => sortList(status, "priority", custom?.id)}>เรียงตาม Priority</DropdownMenuItem>
                             </>
                           )}
                           {!creatable && !(canSort && items.length > 1) && <DropdownMenuLabel className="font-normal text-muted-foreground">ไม่มีคำสั่งสำหรับลิสต์นี้</DropdownMenuLabel>}
@@ -386,15 +405,15 @@ export default function ProjectBoard() {
                       </DropdownMenu>
                     </header>
 
-                    <div data-list-body className="flex-1 min-h-0 overflow-y-auto scroll-thin px-1.5 pb-1 space-y-2">
+                    <div data-list-body className="flex-1 min-h-0 overflow-y-auto scroll-thin px-2.5 pb-2 space-y-2.5">
                       {denied && <p className="rounded-md bg-red-500/15 px-2 py-1.5 text-xs text-red-200">{denied}</p>}
-                      {visible.length === 0 && !showPlaceholder && composer !== status && (
+                      {visible.length === 0 && !showPlaceholder && composer !== columnId && (
                         creatable ? (
                           <div className="flex flex-col items-center text-center gap-1 py-6 text-white/60">
                             <Inbox className="h-10 w-10 opacity-60" strokeWidth={1.5} />
                             <p className="text-sm font-semibold text-white/80">ยังไม่มีการ์ด</p>
                             <p className="text-xs">เพิ่มงานใหม่เพื่อเริ่มวางแผน</p>
-                            <Button size="sm" variant="outline" className="mt-2 border-primary/60 bg-primary/10 text-white hover:bg-primary/20" onClick={() => setComposer(status)}>
+                            <Button size="sm" variant="outline" className="mt-2 border-primary/60 bg-primary/10 text-white hover:bg-primary/20" onClick={() => setComposer(columnId)}>
                               <Plus className="h-4 w-4" /> เพิ่มการ์ด
                             </Button>
                           </div>
@@ -409,6 +428,7 @@ export default function ProjectBoard() {
                             task={task}
                             db={db}
                             me={me}
+                            spacious
                             canClaim={task.openForClaim && can(db, me, "selfAssign", project, task.boardId)}
                             onClaim={(tid) => run(() => claimTask(tid), `รับงาน ${tid} แล้ว`)}
                             onOpen={guardClick((tid) => navigate(`/tasks/${tid}`))}
@@ -417,16 +437,16 @@ export default function ProjectBoard() {
                         </div>
                       ))}
                       {showPlaceholder && beforeIndex === -1 && placeholder}
-                      {composer === status && (
+                      {composer === columnId && (
                         <Composer
-                          onAdd={(title) => quickAdd(status, title)}
+                          onAdd={(title) => quickAdd(status, title, custom)}
                           onClose={() => setComposer(null)}
                         />
                       )}
                     </div>
 
-                    {creatable && composer !== status && visible.length > 0 && (
-                      <button onClick={() => setComposer(status)} className="shrink-0 m-2 mt-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white">
+                    {creatable && composer !== columnId && visible.length > 0 && (
+                      <button onClick={() => setComposer(columnId)} className="shrink-0 m-2 mt-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white">
                         <Plus className="h-4 w-4" /> เพิ่มการ์ด
                       </button>
                     )}
@@ -436,6 +456,11 @@ export default function ProjectBoard() {
                   </section>
                 );
               })}
+              {canConfigure && listBoard && (
+                <Button type="button" variant="outline" className="h-11 w-60 shrink-0 self-start text-base sm:w-64 xl:w-72" onClick={() => setNewListOpen(true)}>
+                  <Plus className="h-4 w-4" /> เพิ่มลิสต์
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -456,7 +481,7 @@ export default function ProjectBoard() {
             className="fixed z-50 pointer-events-none"
             style={{ left: drag.x - drag.offX, top: drag.y - drag.offY, width: drag.width, transform: "rotate(-3deg)" }}
           >
-            <TaskCard task={dragged} db={db} me={me} ghost />
+            <TaskCard task={dragged} db={db} me={me} ghost spacious />
           </div>
         )}
       </div>
@@ -471,8 +496,19 @@ export default function ProjectBoard() {
         title={`ส่งกลับแก้ไข ${revision?.id ?? ""}`}
         description={revision ? `ย้ายจาก Review กลับไป ${STATUS_LABEL[revision.target.status]} — ผู้รับผิดชอบจะได้รับแจ้งเตือนพร้อมเหตุผล` : undefined}
         confirmLabel="ส่งกลับแก้ไข"
-        onConfirm={(reason) => revision ? run(() => moveTask(revision.id, revision.target.status, reason, revision.target.beforeId), "ส่งกลับแก้ไขแล้ว") : false}
+        onConfirm={(reason) => revision ? run(() => moveTask(revision.id, revision.target.status, reason, revision.target.beforeId, true), "ส่งกลับแก้ไขแล้ว") : false}
       />
+      {listBoard && <ReasonDialog
+        open={newListOpen}
+        onOpenChange={setNewListOpen}
+        title="เพิ่มลิสต์"
+        description={`บอร์ด ${listBoard.name}`}
+        label="ชื่อลิสต์"
+        placeholder="เช่น งานด่วน"
+        confirmLabel="สร้างลิสต์"
+        singleLine
+        onConfirm={(name) => run(() => createBoardList(project.id, listBoard.id, name), "สร้างลิสต์แล้ว")}
+      />}
       <ReasonDialog
         open={newBoardOpen}
         onOpenChange={setNewBoardOpen}

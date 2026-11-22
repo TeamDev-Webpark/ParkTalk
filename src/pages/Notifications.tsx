@@ -44,7 +44,7 @@ export default function Notifications() {
   return (
     <AppLayout
       title="การแจ้งเตือน"
-      subtitle="ระบบตรวจกำหนดส่งทุก 1 นาที และส่งแจ้งเตือนทั้งในระบบและอีเมลบริษัท"
+      subtitle="ระบบตรวจกำหนดส่งทุก 1 นาทีและแจ้งเตือนในแอป"
       actions={
         <Button size="sm" variant="outline" disabled={!unread} onClick={() => run(() => markAllRead(me.id))}>
           <CheckCheck className="h-4 w-4" /> อ่านทั้งหมด
@@ -90,7 +90,7 @@ export default function Notifications() {
         </TabsContent>
         <TabsContent value="email" className="space-y-3 pt-3">
           <p className="text-xs text-muted-foreground">
-            {db.settings.emailEnabled ? "รายการอีเมลรอการส่งจากระบบ" : "ปิดการส่งอีเมลอยู่ (ตั้งค่าระบบ)"}
+            {db.settings.emailEnabled ? "รายการอีเมลเข้าคิวในฐานข้อมูล การส่งออกต้องเชื่อมต่อ SMTP" : "ระบบปิดการเพิ่มอีเมลแจ้งเตือนเข้าคิว"}
           </p>
           {emails.length === 0 ? (
             <EmptyState>ยังไม่มีอีเมลแจ้งเตือน</EmptyState>

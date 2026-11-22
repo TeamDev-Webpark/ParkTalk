@@ -134,6 +134,7 @@ function leadersOf(project: Project) {
 }
 
 export interface TaskInput {
+  listId?: string;
   projectId: string;
   boardId: string;
   title: string;
@@ -219,7 +220,8 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
   /** Appends to the end of a list unless `beforeId` names the card to sit above. */
   function placeInList(d: Database, task: Task, beforeId: string | null | undefined) {
     const siblings = d.tasks
-      .filter((t) => t.projectId === task.projectId && t.status === task.status && t.id !== task.id)
+      .filter((t) => t.projectId === task.projectId && t.listId === task.listId &&
+        (task.listId || t.status === task.status) && t.id !== task.id)
       .sort((a, b) => a.order - b.order);
     const at = beforeId ? siblings.findIndex((t) => t.id === beforeId) : -1;
     siblings.splice(at === -1 ? siblings.length : at, 0, task);
@@ -230,7 +232,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     return commit((d) => {
       const user = actor(d);
       const project = findProject(d, input.projectId);
-      if (!project.boards.some((b) => b.id === input.boardId)) throw new Error("ไม่พบ Board");
+      const board = project.boards.find((entry) => entry.id === input.boardId);
+      if (!board) throw new Error("ไม่พบ Board");
+      if (input.listId && !board.lists?.some((list) => list.id === input.listId)) throw new Error("ไม่พบลิสต์ในบอร์ดนี้");
       requirePerm(d, user, "createTask", project, input.boardId);
       if (!input.title.trim()) throw new Error("กรุณาระบุชื่องาน");
       if (!input.dueDate) throw new Error("กรุณาระบุ Due Date");
@@ -245,6 +249,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
         id,
         projectId: project.id,
         boardId: input.boardId,
+        listId: input.listId,
         title: input.title.trim(),
         description: input.description.trim(),
         priority: input.priority,
@@ -307,7 +312,10 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (!changes.length) return;
       const addedCollaborators = (patch.collaboratorIds ?? []).filter((c) => !task.collaboratorIds.includes(c));
       Object.assign(task, patch);
-      if (changes.includes("boardId")) placeInList(d, task, null);
+      if (changes.includes("boardId")) {
+        task.listId = undefined;
+        placeInList(d, task, null);
+      }
       if (task.title.trim() === "") throw new Error("กรุณาระบุชื่องาน");
       activity(task, user.id, `แก้ไข ${changes.join(", ")}`);
       audit(d, user.id, "update", "task", id, `แก้ไข ${changes.join(", ")}`);
@@ -409,7 +417,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
    * Moves a card to a list (and position). Leaving Review forward = approve;
    * leaving Review backward = send back for revision, which needs a reason.
    */
-  function moveTask(id: string, to: TaskStatus, reason = "", beforeId: string | null = null) {
+  function moveTask(id: string, to: TaskStatus, reason = "", beforeId: string | null = null, toWorkflow = false) {
     commit((d) => {
       const user = actor(d);
       const task = findTask(d, id);
@@ -418,6 +426,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const from = task.status;
       const kind = moveKind(task, to);
       if (kind === "reorder") {
+        if (toWorkflow) task.listId = undefined;
         placeInList(d, task, beforeId);
         task.updatedAt = nowIso();
         return;
@@ -425,6 +434,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (kind === "revision" && !reason.trim()) throw new Error("กรุณาระบุเหตุผลที่ส่งกลับแก้ไข");
 
       task.status = to;
+      if (toWorkflow) task.listId = undefined;
       placeInList(d, task, beforeId);
       if (to === "in_progress" && !task.startDate) task.startDate = nowIso();
       if (to === "done") task.completedAt = nowIso();
@@ -464,6 +474,36 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
         }
         spawnRecurrence(d, task, user);
       }
+    });
+  }
+
+  function moveTaskToList(id: string, listId: string, beforeId: string | null = null) {
+    commit((d) => {
+      const { user, task } = editable(d, id);
+      const board = findProject(d, task.projectId).boards.find((entry) => entry.id === task.boardId);
+      const list = board?.lists?.find((entry) => entry.id === listId);
+      if (!list) throw new Error("ย้ายการ์ดได้เฉพาะลิสต์ในบอร์ดเดียวกัน");
+      if (task.listId !== listId) activity(task, user.id, `ย้ายไปลิสต์ "${list.name}"`);
+      task.listId = listId;
+      placeInList(d, task, beforeId);
+    });
+  }
+
+  function createBoardList(projectId: string, boardId: string, name: string) {
+    return commit((d) => {
+      const user = actor(d);
+      const project = findProject(d, projectId);
+      if (!canManageBoardPermissions(user, project)) throw new PermissionError("คุณไม่มีสิทธิ์สร้างลิสต์ในโครงการนี้");
+      const board = project.boards.find((entry) => entry.id === boardId);
+      if (!board) throw new Error("ไม่พบบอร์ด");
+      const title = name.trim();
+      if (!title || title.length > 100) throw new Error("ระบุชื่อลิสต์ไม่เกิน 100 ตัวอักษร");
+      const lists = board.lists ??= [];
+      if (lists.some((entry) => entry.name.toLowerCase() === title.toLowerCase())) throw new Error("ชื่อลิสต์นี้มีอยู่แล้ว");
+      const list = { id: uid("L"), name: title };
+      lists.push(list);
+      audit(d, user.id, "create_list", "project", projectId, `สร้างลิสต์ "${title}" ในบอร์ด "${board.name}"`);
+      return list;
     });
   }
 
@@ -936,6 +976,8 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     claimTask,
     changeDueDate,
     moveTask,
+    moveTaskToList,
+    createBoardList,
     reorderList,
     addChecklistItem,
     toggleChecklistItem,

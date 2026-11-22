@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { apiLogin, getToken, request, setToken } from "./api";
+import { apiLogin, getSessionToken, getToken, request, setToken, TOKEN_KEY } from "./api";
 import { DEFAULT_PERMISSIONS } from "./constants";
 import type { createActions } from "./domain";
 import type { Attachment, Database, User } from "./types";
@@ -71,12 +71,12 @@ export async function restoreSession() {
   }
 }
 
-export async function login(email: string, password: string): Promise<User> {
+export async function login(email: string, password: string, remember = false): Promise<User> {
   logout();
   const current = generation;
   const { token } = await apiLogin(email, password);
   if (current !== generation) throw new Error("เซสชันเปลี่ยน กรุณาเข้าสู่ระบบอีกครั้ง");
-  setToken(token);
+  setToken(token, remember);
   try {
     const data = await request<Workspace>("/workspace");
     if (current !== generation) throw new Error("เซสชันเปลี่ยน กรุณาเข้าสู่ระบบอีกครั้ง");
@@ -158,7 +158,12 @@ function mutateWorkspace<T>(path: string, options: RequestInit) {
 if (typeof window !== "undefined") {
   try { localStorage.removeItem("parktalk_session"); } catch { /* storage is unavailable */ }
   window.addEventListener("storage", (event) => {
-    if (event.key === "parktalk_jwt_token") {
+    try {
+      if (event.storageArea !== window.localStorage || getSessionToken()) return;
+    } catch {
+      return;
+    }
+    if (event.key === TOKEN_KEY || event.key === null) {
       generation++;
       workspace = null;
       loading = false;
@@ -176,6 +181,8 @@ export const assignTask = action("assignTask");
 export const claimTask = action("claimTask");
 export const changeDueDate = action("changeDueDate");
 export const moveTask = action("moveTask");
+export const moveTaskToList = action("moveTaskToList");
+export const createBoardList = action("createBoardList");
 export const reorderList = action("reorderList");
 export const addChecklistItem = action("addChecklistItem");
 export const toggleChecklistItem = action("toggleChecklistItem");

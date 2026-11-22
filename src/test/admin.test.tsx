@@ -34,6 +34,27 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it.each([
+  ["/dashboard", /^สวัสดี /],
+  ["/my-tasks", "งานของฉัน"],
+  ["/projects", "บอร์ดทั้งหมด"],
+  ["/projects/P1/board", "Open"],
+  ["/tasks/PT-1", /^PT-1 · /],
+  ["/team/workload", "ภาระงานทีม"],
+  ["/calendar", "ปฏิทินงาน"],
+  ["/notifications", "การแจ้งเตือน"],
+  ["/profile", "ตั้งค่าโปรไฟล์"],
+  ["/admin/permissions", "สิทธิ์ระดับระบบ"],
+  ["/admin/settings", "ตั้งค่าระบบ"],
+  ["/admin/audit-logs", "ประวัติระบบ (Audit Log)"],
+] as const)("renders %s with workspace data", async (path, heading) => {
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", path);
+  render(<App />);
+  expect((await screen.findAllByRole("heading", { name: heading })).length).toBeGreaterThan(0);
+  expect(screen.queryByText("เกิดข้อผิดพลาดในการแสดงผล")).not.toBeInTheDocument();
+});
+
 it("shows the admin overview and lets Super Admin edit a user's details", async () => {
   await login("admin@parktalk.co", DEMO_PASSWORD);
   window.history.replaceState(null, "", "/admin");
@@ -63,16 +84,23 @@ it("shows the admin overview and lets Super Admin edit a user's details", async 
   expect(backend.getDb().auditLogs.some((log) => log.action === "update" && log.entityId === developer.id)).toBe(true);
 });
 
-it("opens the admin dashboard after signing in as Super Admin without a destination", async () => {
+it.each([false, true])("opens the admin dashboard and stores the session according to remember=%s", async (remember) => {
   window.history.replaceState(null, "", "/login");
   render(<App />);
 
   fireEvent.change(screen.getByLabelText("อีเมล"), { target: { value: "admin@parktalk.co" } });
   fireEvent.change(screen.getByLabelText("รหัสผ่าน"), { target: { value: DEMO_PASSWORD } });
+  if (remember) fireEvent.click(screen.getByRole("checkbox", { name: "จดจำการเข้าสู่ระบบ" }));
   fireEvent.click(screen.getByRole("button", { name: "เข้าสู่ระบบ" }));
 
   await waitFor(() => expect(window.location.pathname).toBe("/admin"));
   expect(screen.getByRole("heading", { name: "แดชบอร์ดผู้ดูแล" })).toBeInTheDocument();
+  expect(localStorage.getItem("parktalk_jwt_token")).toBe(remember ? "U1" : null);
+  expect(sessionStorage.getItem("parktalk_jwt_token")).toBe(remember ? null : "U1");
+  cleanup();
+  logout();
+  expect(localStorage.getItem("parktalk_jwt_token")).toBeNull();
+  expect(sessionStorage.getItem("parktalk_jwt_token")).toBeNull();
 });
 
 it("blocks admin routes and changes for a non-admin even with a legacy manageUsers grant", async () => {

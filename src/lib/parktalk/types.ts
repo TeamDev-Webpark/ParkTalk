@@ -51,6 +51,7 @@ export type BoardAction = Extract<Action,
 >;
 
 export interface Board {
+  lists?: { id: string; name: string }[];
   id: string;
   name: string;
   permissions?: Record<Role, Partial<Record<BoardAction, boolean>>>;
@@ -99,6 +100,7 @@ export interface Activity {
 }
 
 export interface Task {
+  listId?: string;
   id: string; // e.g. "PT-12"
   projectId: string;
   boardId: string;

@@ -31,6 +31,7 @@ const taskFields = z.object({
 
 export const commands = {
   createTask: z.tuple([taskFields.partial().required({ boardId: true, title: true, description: true, priority: true }).extend({
+    listId: id.optional(),
     projectId: id, dueDate: date, startDate: date.nullable().optional(),
     assigneeId: id.nullable().optional(), status: status.optional(),
   })]),
@@ -39,7 +40,9 @@ export const commands = {
   assignTask: z.tuple([id, id.nullable(), reason]),
   claimTask: z.tuple([id]),
   changeDueDate: z.tuple([id, date, reason]),
-  moveTask: z.union([z.tuple([id, status]), z.tuple([id, status, reason]), z.tuple([id, status, reason, id.nullable()])]),
+  moveTask: z.union([z.tuple([id, status]), z.tuple([id, status, reason]), z.tuple([id, status, reason, id.nullable()]), z.tuple([id, status, reason, id.nullable(), enabled])]),
+  moveTaskToList: z.tuple([id, id, id.nullable()]),
+  createBoardList: z.tuple([id, id, title.max(100)]),
   reorderList: z.tuple([z.array(id).max(5000).transform((ids) => [...new Set(ids)])]),
   addChecklistItem: z.tuple([id, title]),
   toggleChecklistItem: z.tuple([id, id]),

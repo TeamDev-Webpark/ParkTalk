@@ -72,6 +72,9 @@ export async function loadDatabase(tx: Prisma.TransactionClient): Promise<Databa
   const rows = Object.fromEntries(pairs) as TableRows;
   const covers = await tx.$queryRaw<{ task_id: string; attachment_id: string }[]>`SELECT task_id, attachment_id FROM task_covers`;
   const coversByTask = new Map(covers.map(({ task_id, attachment_id }) => [task_id, attachment_id]));
+  const lists = await tx.$queryRaw<{ id: string; board_id: string; name: string }[]>`SELECT id, board_id, name FROM board_lists ORDER BY created_at, id`;
+  const taskLists = await tx.$queryRaw<{ task_id: string; list_id: string }[]>`SELECT task_id, list_id FROM task_board_lists`;
+  const listByTask = new Map(taskLists.map(({ task_id, list_id }) => [task_id, list_id]));
   const favorites = await tx.$queryRaw<{ user_id: string; project_id: string }[]>`SELECT user_id, project_id FROM user_project_favorites`;
   const favoriteIds = new Map<string, string[]>();
   for (const favorite of favorites) {
@@ -112,13 +115,18 @@ export async function loadDatabase(tx: Prisma.TransactionClient): Promise<Databa
       startDate: project.startDate ?? undefined,
       endDate: project.endDate ?? undefined,
       boards: rows.boards.filter((board) => board.projectId === project.id)
-        .map(({ projectId: _project, permissions: boardPermissions, ...board }) => ({ ...board, permissions: boardPermissions ?? {} })),
+        .map(({ projectId: _project, permissions: boardPermissions, ...board }) => ({
+          ...board,
+          lists: lists.filter((list) => list.board_id === board.id).map(({ id, name }) => ({ id, name })),
+          permissions: boardPermissions ?? {},
+        })),
       members: rows.project_members.filter((member) => member.projectId === project.id)
         .map(({ projectId: _project, ...member }) => member),
     })),
     tasks: rows.tasks.map((task) => ({
       ...task,
       coverAttachmentId: coversByTask.get(String(task.id)),
+      listId: listByTask.get(String(task.id)),
       description: task.description ?? "",
       collaboratorIds: collaborators(task.id).map((row) => row.userId),
       checklist: checklist(task.id).sort((a, b) => Number(a.order) - Number(b.order)).map(({ order: _order, ...item }) => item),
@@ -186,6 +194,25 @@ export async function writeChanges(tx: Prisma.TransactionClient, before: Databas
       }
     }
     deletions.set(table, [...existing.values()].map((row) => rowKey(table, row)));
+  }
+  const oldLists = new Set(before.projects.flatMap((project) => project.boards.flatMap((board) => (board.lists ?? []).map((list) => list.id))));
+  for (const project of after.projects) {
+    for (const board of project.boards) {
+      for (const list of board.lists ?? []) {
+        if (!oldLists.has(list.id)) {
+          await tx.$executeRaw`INSERT INTO board_lists (id, board_id, name) VALUES (${list.id}, ${board.id}, ${list.name})`;
+        }
+      }
+    }
+  }
+  const oldTaskLists = new Map(before.tasks.map((task) => [task.id, task.listId]));
+  for (const { id, listId } of after.tasks) {
+    if (oldTaskLists.get(id) === listId) continue;
+    if (listId) {
+      await tx.$executeRaw`INSERT INTO task_board_lists (task_id, list_id) VALUES (${id}, ${listId}) ON CONFLICT (task_id) DO UPDATE SET list_id = EXCLUDED.list_id`;
+    } else {
+      await tx.$executeRaw`DELETE FROM task_board_lists WHERE task_id = ${id}`;
+    }
   }
   const oldUsers = new Map(before.users.map((user) => [user.id, user]));
   const oldCovers = new Map(before.tasks.map((task) => [task.id, task.coverAttachmentId]));

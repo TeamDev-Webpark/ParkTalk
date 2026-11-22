@@ -4,19 +4,34 @@
  */
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+export const TOKEN_KEY = "parktalk_jwt_token";
 
-export function getToken(): string | null {
+export function getSessionToken(): string | null {
   try {
-    return localStorage.getItem("parktalk_jwt_token");
+    return sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 
-export function setToken(token: string | null) {
+export function getToken(): string | null {
+  const sessionToken = getSessionToken();
+  if (sessionToken) return sessionToken;
   try {
-    if (token) localStorage.setItem("parktalk_jwt_token", token);
-    else localStorage.removeItem("parktalk_jwt_token");
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string | null, remember = false) {
+  try {
+    if (token && remember) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {}
+  try {
+    if (token && !remember) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
   } catch {}
 }
 
