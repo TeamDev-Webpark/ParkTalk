@@ -7,10 +7,12 @@
 ## เริ่มใช้งาน
 
 1. ติดตั้งด้วย `npm install` และ `npm ci --prefix backend`
-2. สร้างฐานข้อมูล PostgreSQL แล้วรัน `backend/database/schema.sql` บนฐานข้อมูลนั้น สคริปต์จะเพิ่มโครงสร้างตารางและการตั้งค่าเริ่มต้น
+2. สำหรับติดตั้งใหม่ รัน `psql -X -h localhost -p 5432 -U postgres -d postgres -f backend/database/install.sql` จากโฟลเดอร์หลัก สคริปต์จะสร้างฐาน `ParkTalkDATA` หากยังไม่มี แล้วใช้ `backend/database/schema.sql` เพิ่มตารางและการตั้งค่าเริ่มต้น
 3. คัดลอก `backend/.env.example` เป็น `backend/.env` แล้วตั้ง `DATABASE_URL` และ `JWT_SECRET` ขนาดอย่างน้อย 32 ไบต์
 4. หากยังไม่มี Super Admin ให้ตั้ง `PARKTALK_ADMIN_EMAIL`, `PARKTALK_ADMIN_NAME` และ `PARKTALK_ADMIN_PASSWORD` ชั่วคราวในสภาพแวดล้อมของคำสั่ง อีเมลต้องตรงกับโดเมนใน `system_settings.email_domain` แล้วรัน `npm run admin:bootstrap --prefix backend`
 5. เปิดสองเทอร์มินัล รัน `npm run server:dev` และ `npm run dev` จากโฟลเดอร์หลัก จากนั้นเปิด `https://localhost:8080`
+
+อ่าน [คู่มือการใช้งาน ParkTalk ฉบับ Word](docs/ParkTalk-User-Guide.docx) สำหรับขั้นตอนใช้งานและดูแลระบบ
 
 ตรวจสอบ `GET /api/health` ผ่าน URL ของ frontend หรือผ่าน API ที่ `http://127.0.0.1:5000/api/health` จะได้ HTTP 200 เมื่อเชื่อมต่อฐานข้อมูลและพบการตั้งค่าระบบ หรือ HTTP 503 เมื่อฐานข้อมูลใช้การไม่ได้
 
