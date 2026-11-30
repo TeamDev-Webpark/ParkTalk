@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AdminPage } from "@/components/parktalk/AdminPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useBackendStatus } from "@/hooks/use-backend";
 import { ROLE_LABEL, ROLES } from "@/lib/parktalk/constants";
 import { useDb } from "@/lib/parktalk/store";
 import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
@@ -15,6 +16,7 @@ const managementLinks = [
 ];
 
 export default function AdminDashboard() {
+  const isBackendOnline = useBackendStatus();
   const { users, projects, tasks, emails, auditLogs, settings } = useDb();
   const activeUsers = users.filter((user) => user.active);
   const activeProjects = projects.filter((project) => !project.archived);
@@ -29,6 +31,12 @@ export default function AdminDashboard() {
 
   return (
     <AdminPage title="แดชบอร์ดผู้ดูแล" subtitle={settings.companyName}>
+      <p role="status" className="rounded-lg border bg-card px-4 py-3 text-sm">
+        <span className="font-medium">สถานะ PostgreSQL</span>
+        <span className="ml-3 text-muted-foreground">
+          {isBackendOnline === null ? "กำลังตรวจสอบ" : isBackendOnline ? "เชื่อมต่อแล้ว" : "เชื่อมต่อ API หรือฐานข้อมูลไม่ได้"}
+        </span>
+      </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map(({ label, value, detail, icon: Icon }) => (
           <Card key={label} className="p-4 shadow-card">

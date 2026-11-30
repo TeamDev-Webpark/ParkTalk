@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
+  AlertTriangle,
   BarChart3,
   Bell,
   CalendarDays,
@@ -28,6 +29,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { GlobalSearch } from "./GlobalSearch";
 import { ParkTalkLogo, WebparkLogo } from "./ParkTalkLogo";
 import { UserAvatar } from "./UserAvatar";
+import { ThemeToggle } from "./ThemeToggle";
+import { useAppTheme } from "@/lib/parktalk/theme";
 import { ROLE_LABEL } from "@/lib/parktalk/constants";
 import { can } from "@/lib/parktalk/permissions";
 import { logout, useCurrentUser, useDb } from "@/lib/parktalk/store";
@@ -46,13 +49,12 @@ export interface AppLayoutProps {
   bare?: boolean;
 }
 
-const adminEntry = { to: "/admin", label: "ผู้ดูแลระบบ", icon: Settings };
-
 export default function AppLayout({ children, title, subtitle, actions, contentClassName, wide, bare }: AppLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const db = useDb();
   const user = useCurrentUser();
+  const { theme } = useAppTheme();
   const isBackendOnline = useBackendStatus();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -77,15 +79,17 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
   const unread = db.notifications.filter((n) => n.userId === user.id && !n.read).length;
   const myOpen = db.tasks.filter((t) => t.assigneeId === user.id && !["done", "documents"].includes(t.status)).length;
   const isAdmin = can(db, user, "manageUsers");
+  const canViewWorkload = can(db, user, "assignTask");
   const onBoard = location.pathname.startsWith("/projects") || location.pathname.startsWith("/tasks");
 
   const nav = [
-    { to: "/projects", label: "บอร์ด", icon: KanbanSquare, active: onBoard },
+    { to: "/projects", label: "โครงการ", icon: KanbanSquare, active: onBoard },
     { to: "/my-tasks", label: "งานของฉัน", icon: ListChecks, badge: myOpen },
-    { to: "/calendar", label: "ปฏิทิน", icon: CalendarDays },
-    { to: "/dashboard", label: "รายงาน", icon: BarChart3 },
-    ...(can(db, user, "assignTask") ? [{ to: "/team/workload", label: "ทีม", icon: UsersRound }] : []),
+    { to: "/calendar", label: "ปฏิทินรวม", icon: CalendarDays },
   ];
+  const reportEntry = { to: "/dashboard", label: "รายงานรวม", icon: BarChart3 };
+  const workloadEntry = { to: "/team/workload", label: "ภาระงานทีม", icon: UsersRound };
+  const onReports = location.pathname === reportEntry.to || location.pathname === workloadEntry.to;
 
   const handleLogout = () => {
     logout();
@@ -101,7 +105,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
       className={({ isActive }) =>
         cn(
           "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-          isActive || item.active ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white",
+          isActive || item.active ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
           mobile && "py-3 text-base",
         )
       }
@@ -116,62 +120,60 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
 
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
-      <header className="shrink-0 z-30 h-14 border-b border-white/5 bg-[hsl(224_64%_6%)] text-white">
+      <header className="shrink-0 z-30 h-16 border-b border-border bg-[hsl(var(--nav-surface))] text-foreground">
         <div className="h-full px-3 sm:px-4 flex items-center gap-2 sm:gap-4">
-          <Button variant="ghost" size="icon" className="lg:hidden text-white hover:bg-white/10" onClick={() => setMenuOpen(true)} aria-label="เมนู">
+          <Button variant="ghost" size="icon" className="lg:hidden text-foreground hover:bg-foreground/10" onClick={() => setMenuOpen(true)} aria-label="เมนู">
             <Menu className="h-5 w-5" />
           </Button>
           <button onClick={() => navigate("/projects")} className="flex items-center gap-2 shrink-0" aria-label="ParkTalk หน้าแรก">
             <ParkTalkLogo className="sm:hidden" />
-            <WebparkLogo className="hidden sm:block h-7" />
-            <span className="hidden sm:block h-6 w-px bg-white/20" aria-hidden />
-            <span className="text-base font-bold tracking-tight">ParkTalk</span>
+            <WebparkLogo onDark={theme === "dark"} className="hidden sm:block h-7" />
+            <span className="hidden sm:block h-6 w-px bg-border" aria-hidden />
+            <span className="hidden text-base font-bold tracking-tight min-[360px]:inline">ParkTalk</span>
           </button>
 
           <nav className="hidden lg:flex items-center gap-1 ml-2" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item))}
-            {isAdmin && navLink(adminEntry)}
+            {canViewWorkload ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-foreground/10", onReports ? "bg-foreground/10 text-foreground" : "text-muted-foreground")}>
+                    <BarChart3 className="h-4 w-4" /> รายงาน <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem asChild><NavLink to={reportEntry.to}>{reportEntry.label}</NavLink></DropdownMenuItem>
+                  <DropdownMenuItem asChild><NavLink to={workloadEntry.to}>{workloadEntry.label}</NavLink></DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : navLink(reportEntry)}
           </nav>
 
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="ml-auto lg:ml-4 flex-1 max-w-md hidden md:flex items-center gap-2 h-9 rounded-lg border border-white/10 bg-white/5 px-3 text-sm text-white/50 hover:bg-white/10 transition-colors"
-          >
-            <Search className="h-4 w-4" />
-            <span className="truncate">ค้นหาการ์ด งาน หรือ @สมาชิก...</span>
-            <kbd className="ml-auto rounded border border-white/15 px-1.5 text-[11px]">Ctrl K</kbd>
-          </button>
-
-          {isBackendOnline !== null && (
-            <div
-              className={cn(
-                "hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border shrink-0 ml-2",
-                isBackendOnline
-                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
-                  : "bg-amber-500/10 text-amber-300 border-amber-500/25",
-              )}
-              title={isBackendOnline ? "เชื่อมต่อฐานข้อมูล PostgreSQL (ParkTalkDATA) สำเร็จ" : "เชื่อมต่อ API หรือฐานข้อมูลไม่ได้"}
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="hidden xl:flex w-64 2xl:w-80 items-center gap-2 h-10 rounded-lg border border-border bg-foreground/5 px-3 text-sm text-muted-foreground hover:bg-foreground/10 transition-colors"
             >
-              <span className={cn("h-1.5 w-1.5 rounded-full", isBackendOnline ? "bg-emerald-400 animate-pulse" : "bg-amber-400")} />
-              {isBackendOnline ? "PostgreSQL Connected" : "API unavailable"}
-            </div>
-          )}
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="truncate">ค้นหาการ์ด งาน หรือ @สมาชิก...</span>
+              <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 text-[11px]">Ctrl K</kbd>
+            </button>
 
-          <div className="ml-auto md:ml-2 flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="md:hidden text-white hover:bg-white/10" onClick={() => setSearchOpen(true)} aria-label="ค้นหา">
+            <Button variant="ghost" size="icon" className="xl:hidden text-foreground hover:bg-foreground/10" onClick={() => setSearchOpen(true)} aria-label="ค้นหา">
               <Search className="h-5 w-5" />
             </Button>
-            <Button variant="ghost" size="icon" className="relative text-white hover:bg-white/10" onClick={() => navigate("/notifications")} aria-label={`การแจ้งเตือน ${unread} รายการที่ยังไม่อ่าน`}>
+            <ThemeToggle className="hover:bg-foreground/10" />
+            <Button variant="ghost" size="icon" className="relative text-foreground hover:bg-foreground/10" onClick={() => navigate("/notifications")} aria-label={`การแจ้งเตือน ${unread} รายการที่ยังไม่อ่าน`}>
               <Bell className="h-5 w-5" />
               {unread > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-[10px] font-bold grid place-items-center">
+                <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold grid place-items-center">
                   {unread > 9 ? "9+" : unread}
                 </span>
               )}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-1 rounded-full pl-1 pr-1.5 py-1 hover:bg-white/10" aria-label="บัญชีของฉัน">
+                <button className="flex items-center gap-1 rounded-full pl-1 pr-1.5 py-1 hover:bg-foreground/10" aria-label="บัญชีของฉัน">
                   <UserAvatar user={user} />
                   <ChevronDown className="h-3.5 w-3.5 opacity-60 hidden sm:block" />
                 </button>
@@ -186,7 +188,10 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
                   <UserRound className="h-4 w-4 mr-2" /> ตั้งค่าโปรไฟล์
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => navigate("/notifications")}>การแจ้งเตือน</DropdownMenuItem>
-                <DropdownMenuItem onSelect={handleLogout} className="text-rose-300 focus:text-rose-200">
+                {isAdmin && (
+                  <DropdownMenuItem asChild><NavLink to="/admin"><Settings className="mr-2 h-4 w-4" /> ผู้ดูแลระบบ</NavLink></DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={handleLogout} className="text-destructive focus:text-destructive">
                   <LogOut className="h-4 w-4 mr-2" /> ออกจากระบบ
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -194,15 +199,22 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
           </div>
         </div>
       </header>
+      {isBackendOnline === false && (
+        <p role="status" className="flex shrink-0 items-center justify-center gap-2 border-b border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-amber-300 theme-light:text-amber-800">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          เชื่อมต่อระบบไม่ได้ ข้อมูลอาจยังไม่อัปเดต
+        </p>
+      )}
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="w-72 bg-[hsl(224_64%_6%)] text-white border-white/10">
+        <SheetContent side="left" className="w-72 bg-[hsl(var(--nav-surface))] text-foreground border-border">
           <SheetHeader>
-            <SheetTitle className="flex items-center gap-2 text-white"><WebparkLogo className="h-7" /> <span className="text-base">ParkTalk</span></SheetTitle>
+            <SheetTitle className="flex items-center gap-2 text-foreground"><WebparkLogo onDark={theme === "dark"} className="h-7" /> <span className="text-base">ParkTalk</span></SheetTitle>
           </SheetHeader>
           <nav className="mt-6 space-y-1" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item, true))}
-            {isAdmin && navLink(adminEntry, true)}
+            {navLink(reportEntry, true)}
+            {canViewWorkload && navLink(workloadEntry, true)}
           </nav>
         </SheetContent>
       </Sheet>

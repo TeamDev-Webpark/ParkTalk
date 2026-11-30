@@ -99,6 +99,11 @@ CREATE TABLE IF NOT EXISTS projects (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS project_list_colors (
+    project_id VARCHAR(36) PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+    colors JSONB NOT NULL CHECK (jsonb_typeof(colors) = 'object')
+);
+
 -- Sub-Boards (Frontend, Backend, QA, etc.)
 CREATE TABLE IF NOT EXISTS user_project_favorites (
     user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,

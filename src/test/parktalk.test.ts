@@ -14,6 +14,7 @@ import {
   resetDemoData,
   resetPassword,
   setBoardPermission,
+  setListColor,
   updateTask,
   updateSettings,
   updateProfile,
@@ -24,6 +25,20 @@ import { createActions, runDeadlineCheckOn } from "@/lib/parktalk/domain";
 const H = 3600_000;
 
 describe("permissions", () => {
+  it("lets a project manager set and reset colors for system and custom lists", () => {
+    getDb().projects[0].boards[0].lists = [{ id: "L1", name: "Custom" }];
+    login("pm@parktalk.co", DEMO_PASSWORD);
+    setListColor("P1", "review", "#AABBCC");
+    setListColor("P1", "L1", "#123456");
+    expect(getDb().projects[0].listColors).toEqual({ review: "#aabbcc", L1: "#123456" });
+    expect(() => setListColor("P1", "other", "#123456")).toThrow();
+    expect(() => setListColor("P1", "review", "red")).toThrow();
+    login("dev1@parktalk.co", DEMO_PASSWORD);
+    expect(() => setListColor("P1", "review", null)).toThrow();
+    login("pm@parktalk.co", DEMO_PASSWORD);
+    setListColor("P1", "review", null);
+    expect(getDb().projects[0].listColors).toEqual({ L1: "#123456" });
+  });
   const db = createSeed();
   const [admin, pm, lead, dev1] = db.users;
   const p1 = db.projects[0];

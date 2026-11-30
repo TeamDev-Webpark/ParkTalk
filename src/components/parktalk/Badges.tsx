@@ -34,15 +34,15 @@ export function PriorityBadge({ priority, className }: { priority: Priority; cla
 }
 
 const STATUS_STYLE: Record<TaskStatus, string> = {
-  open: "bg-slate-400/15 text-slate-200 border-slate-400/40",
-  todo: "bg-sky-400/15 text-sky-200 border-sky-400/40",
-  in_progress: "bg-amber-400/15 text-amber-200 border-amber-400/40",
-  review: "bg-violet-400/15 text-violet-200 border-violet-400/40",
-  testing: "bg-cyan-400/15 text-cyan-200 border-cyan-400/40",
-  deploy: "bg-fuchsia-400/15 text-fuchsia-200 border-fuchsia-400/40",
-  done: "bg-emerald-400/15 text-emerald-200 border-emerald-400/40",
-  standby: "bg-orange-400/15 text-orange-200 border-orange-400/40",
-  documents: "bg-slate-300/10 text-slate-200 border-slate-300/30",
+  open: "bg-slate-400/15 text-slate-200 theme-light:text-slate-800 border-slate-400/40",
+  todo: "bg-sky-400/15 text-sky-200 theme-light:text-sky-800 border-sky-400/40",
+  in_progress: "bg-amber-400/15 text-amber-200 theme-light:text-amber-800 border-amber-400/40",
+  review: "bg-violet-400/15 text-violet-200 theme-light:text-violet-800 border-violet-400/40",
+  testing: "bg-cyan-400/15 text-cyan-200 theme-light:text-cyan-800 border-cyan-400/40",
+  deploy: "bg-fuchsia-400/15 text-fuchsia-200 theme-light:text-fuchsia-800 border-fuchsia-400/40",
+  done: "bg-emerald-400/15 text-emerald-200 theme-light:text-emerald-800 border-emerald-400/40",
+  standby: "bg-orange-400/15 text-orange-200 theme-light:text-orange-800 border-orange-400/40",
+  documents: "bg-slate-300/10 text-slate-200 theme-light:text-slate-800 border-slate-300/30",
 };
 
 export function StatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
@@ -54,9 +54,9 @@ export function StatusBadge({ status, className }: { status: TaskStatus; classNa
 }
 
 const TIME_STYLE: Record<TimeStatus, string> = {
-  on_track: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
-  due_soon: "bg-amber-400/15 text-amber-200 border-amber-400/40",
-  overdue: "bg-red-500/15 text-red-300 border-red-500/40",
+  on_track: "bg-emerald-500/10 text-emerald-300 theme-light:text-emerald-800 border-emerald-500/30",
+  due_soon: "bg-amber-400/15 text-amber-200 theme-light:text-amber-800 border-amber-400/40",
+  overdue: "bg-red-500/15 text-red-300 theme-light:text-red-800 border-red-500/40",
   none: "bg-muted text-muted-foreground border-border",
 };
 

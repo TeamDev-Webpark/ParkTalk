@@ -45,7 +45,7 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
 
   const listSelect = (t: Task, className?: string) => (
     <Select value={t.status} onValueChange={(v) => onMove(t.id, v as TaskStatus)}>
-      <SelectTrigger className={cn("h-8 w-36 text-xs bg-white/5 border-white/15", className)} aria-label={`ลิสต์ของ ${t.id}`}>
+      <SelectTrigger className={cn("h-8 w-36 text-xs bg-foreground/5 border-border", className)} aria-label={`ลิสต์ของ ${t.id}`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -62,16 +62,16 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
   );
 
   return (
-    <div className="rounded-xl border border-white/10 bg-[hsl(222_56%_9%/0.94)] shadow-card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-white/10">
+    <div className="rounded-xl border border-border bg-card shadow-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border">
         <div>
           <h2 className="font-semibold">ตารางการ์ดงาน</h2>
-          <p className="text-xs text-white/55">เปลี่ยนลิสต์ได้จากคอลัมน์ "ลิสต์" — คลิกแถวเพื่อเปิดรายละเอียด</p>
+          <p className="text-xs text-muted-foreground">เปลี่ยนลิสต์ได้จากคอลัมน์ "ลิสต์" — คลิกแถวเพื่อเปิดรายละเอียด</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-white/55 tabular-nums">{rows.length} การ์ด</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{rows.length} การ์ด</span>
           <Select value={sort} onValueChange={(v) => setSort(v as Sort)}>
-            <SelectTrigger className="h-8 w-40 text-xs bg-white/5 border-white/15" aria-label="การเรียงลำดับ">
+            <SelectTrigger className="h-8 w-40 text-xs bg-foreground/5 border-border" aria-label="การเรียงลำดับ">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -82,14 +82,14 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState className="m-4 bg-black/20 border-white/15 text-white/70">ไม่มีการ์ดที่ตรงกับฟิลเตอร์</EmptyState>
+        <EmptyState className="m-4 bg-card border-border text-muted-foreground">ไม่มีการ์ดที่ตรงกับฟิลเตอร์</EmptyState>
       ) : (
         <>
           {/* desktop / tablet */}
           <div className="hidden md:block overflow-x-auto scroll-thin">
             <table className="w-full text-left text-sm min-w-[64rem]">
               <thead>
-                <tr className="border-b border-white/10 text-xs text-white/55">
+                <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="py-2.5 px-3 w-12 text-center font-medium">ลำดับ</th>
                   <th className="py-2.5 px-3 font-medium">รหัสงาน</th>
                   <th className="py-2.5 px-3 font-medium">ชื่องาน</th>
@@ -102,14 +102,14 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
                   <th className="py-2.5 px-3 text-right font-medium">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-border">
                 {rows.map((t, i) => {
                   const assignee = userOf(t.assigneeId);
                   const ts = timeStatus(t, db.settings);
                   const checked = t.checklist.filter((c) => c.done).length;
                   return (
-                    <tr key={t.id} onClick={() => onOpen(t.id)} className="hover:bg-white/5 cursor-pointer transition-colors">
-                      <td className="py-2.5 px-3 text-center text-white/55 tabular-nums">{i + 1}</td>
+                    <tr key={t.id} onClick={() => onOpen(t.id)} className="hover:bg-foreground/5 cursor-pointer transition-colors">
+                      <td className="py-2.5 px-3 text-center text-muted-foreground tabular-nums">{i + 1}</td>
                       <td className="py-2.5 px-3 font-mono text-xs font-semibold whitespace-nowrap">{t.id}</td>
                       <td className="py-2.5 px-3 max-w-[22rem]">
                         <div className="flex flex-wrap gap-1 mb-1">
@@ -117,10 +117,10 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
                             const l = labelOf(k);
                             return l ? <span key={k} className={cn("rounded px-1.5 text-[10px] font-semibold", l.chip)}>{l.name}</span> : null;
                           })}
-                          {t.inRevision && <span className="rounded px-1.5 text-[10px] font-semibold bg-rose-500/20 text-rose-300">ต้องแก้ไข</span>}
+                          {t.inRevision && <span className="rounded px-1.5 text-[10px] font-semibold bg-rose-500/20 text-rose-300 theme-light:text-rose-800">ต้องแก้ไข</span>}
                         </div>
                         <div className="font-medium truncate">{t.title}</div>
-                        {t.description && <div className="text-xs text-white/55 truncate">{t.description}</div>}
+                        {t.description && <div className="text-xs text-muted-foreground truncate">{t.description}</div>}
                       </td>
                       <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>{listSelect(t)}</td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
@@ -136,13 +136,13 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
                           <TimeBadge status={ts} label={ts === "none" ? "ปิดแล้ว" : relativeDue(t.dueDate)} className="mt-1" />
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-xs text-white/70 whitespace-nowrap">
+                      <td className="py-2.5 px-3 text-xs text-muted-foreground whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 mr-3"><CheckSquare className="h-3.5 w-3.5" />{checked}/{t.checklist.length}</span>
                         <span className="inline-flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5" />{t.comments.length}</span>
                       </td>
-                      <td className="py-2.5 px-3 text-xs text-white/55 whitespace-nowrap">{fmtDateTime(t.updatedAt)}</td>
+                      <td className="py-2.5 px-3 text-xs text-muted-foreground whitespace-nowrap">{fmtDateTime(t.updatedAt)}</td>
                       <td className="py-2.5 px-3 text-right">
-                        <button className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-xs hover:bg-white/10" onClick={(e) => { e.stopPropagation(); onOpen(t.id); }}>
+                        <button className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-foreground/10" onClick={(e) => { e.stopPropagation(); onOpen(t.id); }}>
                           <Eye className="h-3.5 w-3.5" /> ดูรายละเอียด
                         </button>
                       </td>
@@ -154,7 +154,7 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
           </div>
 
           {/* mobile */}
-          <ul className="md:hidden divide-y divide-white/5">
+          <ul className="md:hidden divide-y divide-border">
             {rows.map((t, i) => {
               const assignee = userOf(t.assigneeId);
               const ts = timeStatus(t, db.settings);
@@ -162,7 +162,7 @@ export function BoardTable({ tasks, db, me, onOpen, onMove }: Props) {
                 <li key={t.id} className="p-3 space-y-2">
                   <button className="w-full text-left" onClick={() => onOpen(t.id)}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold"><span className="text-white/50 mr-1">#{i + 1}</span>{t.id}</span>
+                      <span className="font-mono text-xs font-semibold"><span className="text-muted-foreground mr-1">#{i + 1}</span>{t.id}</span>
                       <PriorityBadge priority={t.priority} />
                     </div>
                     <div className="font-medium mt-1">{t.title}</div>

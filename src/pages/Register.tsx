@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { WebparkLogo } from "@/components/parktalk/ParkTalkLogo";
+import { ThemeToggle } from "@/components/parktalk/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { request } from "@/lib/parktalk/api";
 import { useCurrentUser, useSessionLoading } from "@/lib/parktalk/store";
+import { useAppTheme } from "@/lib/parktalk/theme";
 
 const departments = ["Development", "IT", "Product", "QA"];
 
 export default function Register() {
   const user = useCurrentUser();
+  const { theme } = useAppTheme();
   const restoring = useSessionLoading();
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -52,8 +55,9 @@ export default function Register() {
     <main className="grid min-h-screen place-items-center bg-background px-4 py-8">
       <Card className="w-full max-w-md space-y-5 p-6 sm:p-8">
         <div className="flex items-center gap-3">
-          <WebparkLogo className="h-8" />
+          <WebparkLogo onDark={theme === "dark"} className="h-8" />
           <span className="text-lg font-bold">ParkTalk</span>
+          <ThemeToggle className="ml-auto" />
         </div>
         {submitted ? (
           <>

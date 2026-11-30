@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LIST_COLOR_PATTERN } from "../../../src/lib/parktalk/constants.js";
 import type { createActions } from "../../../src/lib/parktalk/domain.js";
 
 const id = z.string().min(1).max(36);
@@ -43,6 +44,7 @@ export const commands = {
   moveTask: z.union([z.tuple([id, status]), z.tuple([id, status, reason]), z.tuple([id, status, reason, id.nullable()]), z.tuple([id, status, reason, id.nullable(), enabled])]),
   moveTaskToList: z.tuple([id, id, id.nullable()]),
   createBoardList: z.tuple([id, id, title.max(100)]),
+  setListColor: z.tuple([id, id, z.string().regex(LIST_COLOR_PATTERN).nullable()]),
   reorderList: z.tuple([z.array(id).max(5000).transform((ids) => [...new Set(ids)])]),
   addChecklistItem: z.tuple([id, title]),
   toggleChecklistItem: z.tuple([id, id]),

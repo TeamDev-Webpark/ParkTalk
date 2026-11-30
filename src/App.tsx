@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,6 +6,7 @@ import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import AdminLayout from "./components/parktalk/AdminLayout";
 import { refreshWorkspace, restoreSession, useCurrentUser, useDb, useSessionLoading } from "./lib/parktalk/store";
 import { can } from "./lib/parktalk/permissions";
+import { AppThemeContext, type AppTheme } from "./lib/parktalk/theme";
 import Login from "./pages/Login.tsx";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard.tsx";
@@ -41,6 +42,34 @@ function RequireAdmin() {
 }
 
 const App = () => {
+  const userId = useCurrentUser()?.id;
+  const themeKey = userId ? `parktalk-theme:${userId}` : "parktalk-theme:guest";
+  const [themeChoice, setThemeChoice] = useState<{ key: string; theme: AppTheme } | null>(null);
+  const savedTheme = useMemo(() => {
+    try {
+      const stored = localStorage.getItem(themeKey)
+        ?? (userId ? localStorage.getItem(`parktalk-board-theme:${userId}`) : null);
+      return stored === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  }, [themeKey, userId]);
+  const theme = themeChoice?.key === themeKey ? themeChoice.theme : savedTheme;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [theme]);
+
+  const toggleTheme = () => {
+    const next = theme === "light" ? "dark" : "light";
+    setThemeChoice({ key: themeKey, theme: next });
+    try {
+      localStorage.setItem(themeKey, next);
+    } catch {
+      // Keep the selection for this session when storage is unavailable.
+    }
+  };
+
   useEffect(() => {
     void restoreSession();
     const refresh = () => { if (!document.hidden) refreshWorkspace(); };
@@ -52,37 +81,39 @@ const App = () => {
     };
   }, []);
   return (
-    <TooltipProvider>
-      <Sonner theme="dark" richColors position="top-right" />
-      <ErrorBoundary>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<Navigate to="/login" replace />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route element={<RequireAuth />}>
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/my-tasks" element={<MyTasks />} />
-              <Route path="/projects" element={<Projects />} />
-              <Route path="/projects/:id/board" element={<ProjectBoard />} />
-              <Route path="/tasks/:id" element={<TaskDetail />} />
-              <Route path="/team/workload" element={<Workload />} />
-              <Route path="/calendar" element={<CalendarPage />} />
-              <Route path="/notifications" element={<Notifications />} />
-              <Route path="/profile" element={<ProfileSettings />} />
-              <Route path="/admin" element={<RequireAdmin />}>
-                <Route index element={<AdminDashboard />} />
-                <Route path="users" element={<AdminUsers />} />
-                <Route path="permissions" element={<AdminPermissions />} />
-                <Route path="settings" element={<AdminSettings />} />
-                <Route path="audit-logs" element={<AdminAuditLogs />} />
+    <AppThemeContext.Provider value={{ theme, toggleTheme }}>
+      <TooltipProvider>
+        <Sonner theme={theme} richColors position="top-right" />
+        <ErrorBoundary>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/" element={<Navigate to="/login" replace />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route element={<RequireAuth />}>
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/my-tasks" element={<MyTasks />} />
+                <Route path="/projects" element={<Projects />} />
+                <Route path="/projects/:id/board" element={<ProjectBoard />} />
+                <Route path="/tasks/:id" element={<TaskDetail />} />
+                <Route path="/team/workload" element={<Workload />} />
+                <Route path="/calendar" element={<CalendarPage />} />
+                <Route path="/notifications" element={<Notifications />} />
+                <Route path="/profile" element={<ProfileSettings />} />
+                <Route path="/admin" element={<RequireAdmin />}>
+                  <Route index element={<AdminDashboard />} />
+                  <Route path="users" element={<AdminUsers />} />
+                  <Route path="permissions" element={<AdminPermissions />} />
+                  <Route path="settings" element={<AdminSettings />} />
+                  <Route path="audit-logs" element={<AdminAuditLogs />} />
+                </Route>
               </Route>
-            </Route>
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </ErrorBoundary>
-    </TooltipProvider>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </ErrorBoundary>
+      </TooltipProvider>
+    </AppThemeContext.Provider>
   );
 };
 

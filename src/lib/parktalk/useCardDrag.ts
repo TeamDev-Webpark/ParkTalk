@@ -41,9 +41,9 @@ export function useCardDrag(scrollerRef: React.RefObject<HTMLElement>, onDrop: (
     setDrag(next);
   };
 
-  const hitTest = (x: number, y: number, id: string): DropTarget | null => {
+  const hitTest = useCallback((x: number, y: number, id: string): DropTarget | null => {
     const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-list]");
-    if (!el) return null;
+    if (!el || !scrollerRef.current?.contains(el)) return null;
     const status = el.dataset.list as TaskStatus;
     const cards = [...el.querySelectorAll<HTMLElement>("[data-card]")].filter((c) => c.dataset.card !== id);
     const before = cards.find((c) => {
@@ -51,24 +51,29 @@ export function useCardDrag(scrollerRef: React.RefObject<HTMLElement>, onDrop: (
       return y < r.top + r.height / 2;
     });
     return { status, listId: el.dataset.customList, beforeId: before?.dataset.card ?? null };
-  };
+  }, [scrollerRef]);
 
   const autoScroll = useCallback(() => {
     const d = dragRef.current;
     const scroller = scrollerRef.current;
     if (d && scroller) {
       const r = scroller.getBoundingClientRect();
+      const scrollLeft = scroller.scrollLeft;
       if (d.x < r.left + EDGE) scroller.scrollLeft -= SPEED;
       else if (d.x > r.right - EDGE) scroller.scrollLeft += SPEED;
       const list = document.elementFromPoint(d.x, d.y)?.closest<HTMLElement>("[data-list]")?.querySelector<HTMLElement>("[data-list-body]");
+      const scrollTop = list?.scrollTop;
       if (list) {
         const lr = list.getBoundingClientRect();
         if (d.y < lr.top + 40) list.scrollTop -= SPEED / 2;
         else if (d.y > lr.bottom - 40) list.scrollTop += SPEED / 2;
       }
+      if (scroller.scrollLeft !== scrollLeft || list?.scrollTop !== scrollTop) {
+        update({ ...d, over: hitTest(d.x, d.y, d.id) });
+      }
       raf.current = requestAnimationFrame(autoScroll);
     }
-  }, [scrollerRef]);
+  }, [hitTest, scrollerRef]);
 
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -103,7 +108,7 @@ export function useCardDrag(scrollerRef: React.RefObject<HTMLElement>, onDrop: (
       if (!d) return;
       suppressClick.current = true;
       setTimeout(() => (suppressClick.current = false), 0);
-      const target = e.type === "pointerup" ? d.over : null;
+      const target = e.type === "pointerup" ? hitTest(e.clientX, e.clientY, d.id) : null;
       update(null);
       if (target) onDropRef.current(d.id, target);
     };
@@ -121,7 +126,7 @@ export function useCardDrag(scrollerRef: React.RefObject<HTMLElement>, onDrop: (
       window.removeEventListener("keydown", key);
       cancelAnimationFrame(raf.current);
     };
-  }, [autoScroll]);
+  }, [autoScroll, hitTest]);
 
   const startDrag = (e: React.PointerEvent<HTMLElement>, task: Task) => {
     if (e.button !== 0 || e.pointerType === "touch") return;

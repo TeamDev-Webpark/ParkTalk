@@ -17,12 +17,13 @@ interface Props {
   spacious?: boolean;
   /** rendered as the floating copy under the pointer */
   ghost?: boolean;
+  ghostRingColor?: string;
   onOpen?: (id: string) => void;
   onClaim?: (id: string) => void;
   onPointerDown?: (e: React.PointerEvent<HTMLElement>, task: Task) => void;
 }
 
-export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost, onOpen, onClaim, onPointerDown }: Props) {
+export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost, ghostRingColor, onOpen, onClaim, onPointerDown }: Props) {
   const assignee = db.users.find((u) => u.id === task.assigneeId) ?? null;
   const ts = timeStatus(task, db.settings);
   const done = task.status === "done";
@@ -33,10 +34,10 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
   const mine = task.assigneeId === me.id;
 
   const dueTone =
-    done ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-    : ts === "overdue" ? "bg-red-500/20 text-red-300 border-red-500/40"
-    : ts === "due_soon" ? "bg-amber-400/20 text-amber-200 border-amber-400/40"
-    : "bg-emerald-500/10 text-emerald-300 border-emerald-500/30";
+    done ? "bg-emerald-500/20 text-emerald-300 theme-light:text-emerald-800 border-emerald-500/30"
+    : ts === "overdue" ? "bg-red-500/20 text-red-300 theme-light:text-red-800 border-red-500/40"
+    : ts === "due_soon" ? "bg-amber-400/20 text-amber-200 theme-light:text-amber-800 border-amber-400/40"
+    : "bg-emerald-500/10 text-emerald-300 theme-light:text-emerald-800 border-emerald-500/30";
 
   return (
     <article
@@ -44,6 +45,7 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
       tabIndex={ghost ? -1 : 0}
       role={ghost ? undefined : "button"}
       aria-label={ghost ? undefined : `${task.id} ${task.title}`}
+      style={ghost && ghostRingColor ? { "--tw-ring-color": ghostRingColor } as React.CSSProperties : undefined}
       onPointerDown={(e) => onPointerDown?.(e, task)}
       onClick={() => onOpen?.(task.id)}
       onKeyDown={(e) => {
@@ -53,8 +55,8 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
         }
       }}
       className={cn(
-        "group rounded-lg bg-raised border border-white/5 shadow-card overflow-hidden select-none",
-        "hover:border-white/15 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group rounded-lg bg-raised border border-border shadow-card overflow-hidden select-none",
+        "hover:border-input transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         onPointerDown ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         mine && !ghost && "border-l-2 border-l-secondary/70",
         ghost && "shadow-elevated ring-2 ring-primary/70",
@@ -68,7 +70,7 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
         </div>
       )}
       <div className={cn("relative px-2 py-2.5 space-y-1.5", spacious && "px-4 py-4 space-y-2")}>
-        {ghost && <GripVertical className="absolute -left-0.5 top-1/2 -translate-y-1/2 h-5 w-5 text-white/50" aria-hidden />}
+        {ghost && <GripVertical className="absolute -left-0.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" aria-hidden />}
         {(task.labels.length > 0 || task.inRevision) && (
           <div className="flex flex-wrap items-center gap-1">
             {task.labels.map((k) => {
@@ -76,7 +78,7 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
               return l ? <span key={k} className={cn("h-1.5 w-9 rounded-full", l.bar)} title={l.name} /> : null;
             })}
             {task.inRevision && (
-              <span className="inline-flex items-center gap-1 rounded px-1.5 text-[10px] font-semibold bg-rose-500/20 text-rose-300">
+              <span className="inline-flex items-center gap-1 rounded px-1.5 text-[10px] font-semibold bg-rose-500/20 text-rose-300 theme-light:text-rose-800">
                 <RotateCcw className="h-3 w-3" /> ต้องแก้ไข
               </span>
             )}
@@ -84,9 +86,9 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
         )}
         {project && <div className={cn("text-[11px] text-muted-foreground truncate", spacious && "text-sm")}>{project.name}</div>}
         <h3 className={cn("text-[13px] font-semibold leading-snug flex gap-1.5", spacious && "text-base leading-snug", ghost && "pl-3")}>
-          {done && <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />}
+          {done && <CheckCircle2 className="h-4 w-4 text-emerald-400 theme-light:text-emerald-800 shrink-0 mt-0.5" />}
           {(task.priority === "critical" || task.priority === "high") && !done && (
-            <Flame className={cn("h-4 w-4 shrink-0 mt-0.5", task.priority === "critical" ? "text-red-400" : "text-orange-400")} aria-label={`Priority ${task.priority}`} />
+            <Flame className={cn("h-4 w-4 shrink-0 mt-0.5", task.priority === "critical" ? "text-red-400 theme-light:text-red-800" : "text-orange-400 theme-light:text-orange-800")} aria-label={`Priority ${task.priority}`} />
           )}
           <span className={cn("min-w-0", spacious && "break-words")}>{task.title}</span>
         </h3>
@@ -101,7 +103,7 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
             </span>
           )}
           {task.checklist.length > 0 && (
-            <span className={cn("inline-flex items-center gap-1", checked === task.checklist.length && "text-emerald-400")} title="Checklist">
+            <span className={cn("inline-flex items-center gap-1", checked === task.checklist.length && "text-emerald-400 theme-light:text-emerald-800")} title="Checklist">
               <CheckSquare className="h-3 w-3" />
               {checked}/{task.checklist.length}
             </span>
@@ -127,7 +129,7 @@ export function TaskCard({ task, db, me, canClaim, showProject, spacious, ghost,
                   e.stopPropagation();
                   onClaim(task.id);
                 }}
-                className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-emerald-300 font-semibold hover:bg-emerald-500/30"
+                className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-emerald-300 theme-light:text-emerald-800 font-semibold hover:bg-emerald-500/30"
                 title="รับงานนี้"
               >
                 <Hand className="h-3 w-3" /> รับ

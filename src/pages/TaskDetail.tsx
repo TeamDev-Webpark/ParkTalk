@@ -194,9 +194,9 @@ export default function TaskDetail() {
               <StatusBadge status={task.status} />
               <PriorityBadge priority={task.priority} />
               <TimeBadge status={ts} label={ts === "none" ? `ปิดงาน ${fmtDateTime(task.completedAt)}` : relativeDue(task.dueDate)} />
-              {task.revisionCount > 0 && <span className="text-xs text-rose-300">ส่งกลับแก้ไข {task.revisionCount} ครั้ง</span>}
-              {task.inRevision && <span className="rounded px-1.5 py-0.5 text-xs font-semibold bg-rose-500/20 text-rose-300">ต้องแก้ไขแล้วส่งตรวจใหม่</span>}
-              {task.reviewerId && task.approvedAt && task.status !== "review" && <span className="text-xs text-emerald-300">ผ่าน Review แล้ว</span>}
+              {task.revisionCount > 0 && <span className="text-xs text-rose-300 theme-light:text-rose-800">ส่งกลับแก้ไข {task.revisionCount} ครั้ง</span>}
+              {task.inRevision && <span className="rounded px-1.5 py-0.5 text-xs font-semibold bg-rose-500/20 text-rose-300 theme-light:text-rose-800">ต้องแก้ไขแล้วส่งตรวจใหม่</span>}
+              {task.reviewerId && task.approvedAt && task.status !== "review" && <span className="text-xs text-emerald-300 theme-light:text-emerald-800">ผ่าน Review แล้ว</span>}
             </div>
             {editing ? (
               <div className="space-y-3">

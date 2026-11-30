@@ -20,6 +20,7 @@ COMMIT;
 SELECT current_database() AS database_name,
        to_regclass('public.tasks') AS tasks_table,
        to_regclass('public.board_lists') AS board_lists_table,
+       to_regclass('public.project_list_colors') AS project_list_colors_table,
        to_regclass('public.task_attachment_files') AS attachment_files_table,
        to_regclass('public.task_covers') AS covers_table,
        EXISTS (SELECT FROM public.system_settings WHERE id = 1) AS settings_ready;

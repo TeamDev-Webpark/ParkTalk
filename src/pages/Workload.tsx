@@ -98,8 +98,8 @@ export default function Workload() {
                 </div>
                 <div className="flex gap-4 text-center">
                   <Stat label="งานในมือ" value={r.open.length} />
-                  <Stat label="เลยกำหนด" value={r.overdue} tone={r.overdue ? "text-red-400" : undefined} />
-                  <Stat label="ใกล้ครบ" value={r.dueSoon} tone={r.dueSoon ? "text-amber-400" : undefined} />
+                  <Stat label="เลยกำหนด" value={r.overdue} tone={r.overdue ? "text-red-400 theme-light:text-red-800" : undefined} />
+                  <Stat label="ใกล้ครบ" value={r.dueSoon} tone={r.dueSoon ? "text-amber-400 theme-light:text-amber-800" : undefined} />
                   <Stat label="High+" value={r.critical} />
                 </div>
               </div>

@@ -30,10 +30,10 @@ export default function MyTasks() {
     const projects = visibleProjects(db, me);
     return {
       groups: [
-        { key: "overdue", title: "เลยกำหนด", tone: "text-red-400", items: open.filter((t) => timeStatus(t, db.settings) === "overdue") },
-        { key: "due_soon", title: "ใกล้ครบกำหนด", tone: "text-amber-400", items: open.filter((t) => timeStatus(t, db.settings) === "due_soon") },
-        { key: "review", title: "รอฉันตรวจรับ", tone: "text-violet-400", items: db.tasks.filter((t) => t.status === "review" && t.reviewerId === me.id && match(t)) },
-        { key: "on_track", title: "ตามแผน", tone: "text-emerald-300", items: open.filter((t) => timeStatus(t, db.settings) === "on_track") },
+        { key: "overdue", title: "เลยกำหนด", tone: "text-red-400 theme-light:text-red-800", items: open.filter((t) => timeStatus(t, db.settings) === "overdue") },
+        { key: "due_soon", title: "ใกล้ครบกำหนด", tone: "text-amber-400 theme-light:text-amber-800", items: open.filter((t) => timeStatus(t, db.settings) === "due_soon") },
+        { key: "review", title: "รอฉันตรวจรับ", tone: "text-violet-400 theme-light:text-violet-800", items: db.tasks.filter((t) => t.status === "review" && t.reviewerId === me.id && match(t)) },
+        { key: "on_track", title: "ตามแผน", tone: "text-emerald-300 theme-light:text-emerald-800", items: open.filter((t) => timeStatus(t, db.settings) === "on_track") },
       ],
       claimable: db.tasks.filter(
         (t) => !t.assigneeId && t.openForClaim && t.status !== "done" && match(t) && projects.some((p) => p.id === t.projectId && can(db, me, "selfAssign", p, t.boardId)),

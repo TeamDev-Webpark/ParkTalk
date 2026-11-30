@@ -183,6 +183,7 @@ export const changeDueDate = action("changeDueDate");
 export const moveTask = action("moveTask");
 export const moveTaskToList = action("moveTaskToList");
 export const createBoardList = action("createBoardList");
+export const setListColor = action("setListColor");
 export const reorderList = action("reorderList");
 export const addChecklistItem = action("addChecklistItem");
 export const toggleChecklistItem = action("toggleChecklistItem");

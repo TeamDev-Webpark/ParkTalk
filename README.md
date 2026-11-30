@@ -19,6 +19,7 @@
 สำหรับฐานข้อมูลเดิม ให้รัน `backend/database/add-attachment-files.sql` ก่อนเปิดอัปโหลดไฟล์ในงาน ระบบเก็บไฟล์ใน PostgreSQL และรองรับไฟล์ขนาดสูงสุด 10 MB ต่อไฟล์
 รัน `backend/database/add-task-covers.sql` เพื่อเปิดใช้งานภาพปกการ์ดบนบอร์ด
 รัน `backend/database/add-board-lists.sql` เพื่อเพิ่มลิสต์กำหนดเองในบอร์ดเดิม
+รัน `backend/database/add-project-list-colors.sql` บนฐานข้อมูลเดิมก่อนเริ่ม backend รุ่นที่รองรับสีลิสต์
 
 สำหรับ deployment ให้ตั้ง reverse proxy ของ frontend ให้ส่ง `/api` ไปที่ backend หากแยก origin ให้ตั้ง `VITE_API_BASE_URL` (รวม `/api`) ก่อน build และเพิ่ม origin ของ frontend ใน `CORS_ORIGINS` ฝั่ง backend
 

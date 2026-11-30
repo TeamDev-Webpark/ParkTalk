@@ -35,6 +35,7 @@ export const deleteProject = action("deleteProject");
 export const moveTask = action("moveTask");
 export const resetPassword = action("resetPassword");
 export const setBoardPermission = action("setBoardPermission");
+export const setListColor = action("setListColor");
 export const updateTask = action("updateTask");
 export const updateSettings = action("updateSettings");
 export const updateProfile = action("updateProfile");

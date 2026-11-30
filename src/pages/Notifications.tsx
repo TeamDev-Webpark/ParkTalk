@@ -15,17 +15,17 @@ import type { EmailMessage, NotificationType } from "@/lib/parktalk/types";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<NotificationType, { icon: typeof Bell; tone: string }> = {
-  assigned: { icon: UserCheck, tone: "bg-sky-500/20 text-sky-300" },
-  reassigned: { icon: UserCheck, tone: "bg-sky-500/20 text-sky-300" },
-  due_changed: { icon: CalendarClock, tone: "bg-slate-500/20 text-slate-300" },
-  due_soon: { icon: AlarmClock, tone: "bg-amber-500/20 text-amber-300" },
-  overdue: { icon: AlertTriangle, tone: "bg-red-500/20 text-red-300" },
-  overdue_escalation: { icon: AlertTriangle, tone: "bg-red-500/20 text-red-300" },
-  review_requested: { icon: Send, tone: "bg-violet-500/20 text-violet-300" },
-  revision: { icon: RotateCcw, tone: "bg-rose-500/20 text-rose-300" },
-  approved: { icon: CheckCircle2, tone: "bg-emerald-500/20 text-emerald-300" },
-  mention: { icon: AtSign, tone: "bg-cyan-500/20 text-cyan-300" },
-  claimed: { icon: Hand, tone: "bg-emerald-500/20 text-emerald-300" },
+  assigned: { icon: UserCheck, tone: "bg-sky-500/20 text-sky-300 theme-light:text-sky-800" },
+  reassigned: { icon: UserCheck, tone: "bg-sky-500/20 text-sky-300 theme-light:text-sky-800" },
+  due_changed: { icon: CalendarClock, tone: "bg-slate-500/20 text-slate-300 theme-light:text-slate-800" },
+  due_soon: { icon: AlarmClock, tone: "bg-amber-500/20 text-amber-300 theme-light:text-amber-800" },
+  overdue: { icon: AlertTriangle, tone: "bg-red-500/20 text-red-300 theme-light:text-red-800" },
+  overdue_escalation: { icon: AlertTriangle, tone: "bg-red-500/20 text-red-300 theme-light:text-red-800" },
+  review_requested: { icon: Send, tone: "bg-violet-500/20 text-violet-300 theme-light:text-violet-800" },
+  revision: { icon: RotateCcw, tone: "bg-rose-500/20 text-rose-300 theme-light:text-rose-800" },
+  approved: { icon: CheckCircle2, tone: "bg-emerald-500/20 text-emerald-300 theme-light:text-emerald-800" },
+  mention: { icon: AtSign, tone: "bg-cyan-500/20 text-cyan-300 theme-light:text-cyan-800" },
+  claimed: { icon: Hand, tone: "bg-emerald-500/20 text-emerald-300 theme-light:text-emerald-800" },
 };
 
 export default function Notifications() {
@@ -114,7 +114,7 @@ function EmailRow({ email, open, onToggle }: { email: EmailMessage; open: boolea
           <span className="block text-sm font-medium truncate">{email.subject}</span>
           <span className="block text-xs text-muted-foreground truncate">ถึง {email.to}</span>
         </span>
-        <span className={cn("text-xs rounded-full px-2 py-0.5 shrink-0", email.status === "sent" ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-500/15 text-amber-300")}>
+        <span className={cn("text-xs rounded-full px-2 py-0.5 shrink-0", email.status === "sent" ? "bg-emerald-500/15 text-emerald-300 theme-light:text-emerald-800" : "bg-amber-500/15 text-amber-300 theme-light:text-amber-800")}>
           {email.status === "sent" ? "ส่งแล้ว" : "รอในคิว"}
         </span>
         <span className="text-xs text-muted-foreground shrink-0 hidden sm:block">{fmtDateTime(email.createdAt)}</span>

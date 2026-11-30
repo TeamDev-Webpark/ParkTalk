@@ -24,8 +24,8 @@ export default function Dashboard() {
   const me = useCurrentUser();
   const navigate = useNavigate();
   const [range, setRange] = useState<keyof typeof RANGES>("30");
-  const [params] = useSearchParams();
-  const [projectId, setProjectId] = useState(() => params.get("project") ?? "all");
+  const [params, setParams] = useSearchParams();
+  const projectId = params.get("project") ?? "all";
 
   const projects = useMemo(() => visibleProjects(db, me), [db, me]);
   const tasks = useMemo(
@@ -81,10 +81,10 @@ export default function Dashboard() {
 
   const tiles = [
     { label: "งานทั้งหมด", value: stats.total, icon: ClipboardList, tone: "text-primary" },
-    { label: "กำลังทำ", value: stats.inProgress, icon: Loader2, tone: "text-amber-400" },
-    { label: "รอตรวจ", value: stats.inReview, icon: Eye, tone: "text-violet-400" },
-    { label: "เสร็จสิ้น", value: stats.done, icon: CheckCircle2, tone: "text-emerald-400" },
-    { label: "เลยกำหนด", value: stats.overdue.length, icon: AlertTriangle, tone: "text-red-400" },
+    { label: "กำลังทำ", value: stats.inProgress, icon: Loader2, tone: "text-amber-400 theme-light:text-amber-800" },
+    { label: "รอตรวจ", value: stats.inReview, icon: Eye, tone: "text-violet-400 theme-light:text-violet-800" },
+    { label: "เสร็จสิ้น", value: stats.done, icon: CheckCircle2, tone: "text-emerald-400 theme-light:text-emerald-800" },
+    { label: "เลยกำหนด", value: stats.overdue.length, icon: AlertTriangle, tone: "text-red-400 theme-light:text-red-800" },
   ];
 
   const list = (items: Task[], empty: string) =>
@@ -117,7 +117,12 @@ export default function Dashboard() {
       subtitle="ภาพรวมงานในโครงการที่คุณเข้าถึงได้"
       actions={
         <>
-          <Select value={projectId} onValueChange={setProjectId}>
+          <Select value={projectId} onValueChange={(id) => {
+            const next = new URLSearchParams(params);
+            if (id === "all") next.delete("project");
+            else next.set("project", id);
+            setParams(next, { replace: true });
+          }}>
             <SelectTrigger className="h-9 w-44 bg-card"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">ทุกโครงการ</SelectItem>
@@ -148,18 +153,18 @@ export default function Dashboard() {
 
       <div className="grid md:grid-cols-3 gap-3">
         <Card className="p-4 shadow-card space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold"><Target className="h-4 w-4 text-emerald-400" /> ส่งงานตรงเวลา</div>
+          <div className="flex items-center gap-2 text-sm font-semibold"><Target className="h-4 w-4 text-emerald-400 theme-light:text-emerald-800" /> ส่งงานตรงเวลา</div>
           <div className="text-3xl font-bold">{stats.onTimeRate === null ? "—" : `${stats.onTimeRate}%`}</div>
           <Progress value={stats.onTimeRate ?? 0} className="h-2" />
           <p className="text-xs text-muted-foreground">จากงานที่ปิด {stats.closedInRange} งาน ({RANGES[range]})</p>
         </Card>
         <Card className="p-4 shadow-card space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold"><Timer className="h-4 w-4 text-sky-400" /> เวลาปิดงานเฉลี่ย</div>
+          <div className="flex items-center gap-2 text-sm font-semibold"><Timer className="h-4 w-4 text-sky-400 theme-light:text-sky-800" /> เวลาปิดงานเฉลี่ย</div>
           <div className="text-3xl font-bold">{stats.avgCloseHours === null ? "—" : stats.avgCloseHours >= 48 ? `${Math.round(stats.avgCloseHours / 24)} วัน` : `${stats.avgCloseHours} ชม.`}</div>
           <p className="text-xs text-muted-foreground">นับจากวันเริ่มงานถึงวันปิดงาน</p>
         </Card>
         <Card className="p-4 shadow-card space-y-2">
-          <div className="flex items-center gap-2 text-sm font-semibold"><RotateCcw className="h-4 w-4 text-rose-400" /> แก้ไขซ้ำ</div>
+          <div className="flex items-center gap-2 text-sm font-semibold"><RotateCcw className="h-4 w-4 text-rose-400 theme-light:text-rose-800" /> แก้ไขซ้ำ</div>
           <div className="text-3xl font-bold">{stats.revisions}</div>
           <p className="text-xs text-muted-foreground">ครั้งที่ส่งกลับแก้ไข ใน {stats.reworked.length} งาน</p>
         </Card>
@@ -167,11 +172,11 @@ export default function Dashboard() {
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Card className="p-4 shadow-card space-y-2">
-          <h2 className="text-lg font-semibold text-red-400">เลยกำหนด ({stats.overdue.length})</h2>
+          <h2 className="text-lg font-semibold text-red-400 theme-light:text-red-800">เลยกำหนด ({stats.overdue.length})</h2>
           {list(stats.overdue, "ไม่มีงานเลยกำหนด")}
         </Card>
         <Card className="p-4 shadow-card space-y-2">
-          <h2 className="text-lg font-semibold text-amber-400">ใกล้ครบกำหนด ({stats.dueSoon.length})</h2>
+          <h2 className="text-lg font-semibold text-amber-400 theme-light:text-amber-800">ใกล้ครบกำหนด ({stats.dueSoon.length})</h2>
           {list(stats.dueSoon, "ไม่มีงานใกล้ครบกำหนด")}
         </Card>
       </div>
@@ -187,7 +192,7 @@ export default function Dashboard() {
               <button key={p.id} onClick={() => navigate(`/projects/${p.id}/board`)} className="w-full text-left space-y-1 hover:bg-muted/40 rounded p-1">
                 <div className="flex justify-between text-sm">
                   <span className="font-medium">{p.name}</span>
-                  <span className="text-muted-foreground">{done}/{pt.length} เสร็จ{od ? <span className="text-red-400"> · {od} เลยกำหนด</span> : null}</span>
+                  <span className="text-muted-foreground">{done}/{pt.length} เสร็จ{od ? <span className="text-red-400 theme-light:text-red-800"> · {od} เลยกำหนด</span> : null}</span>
                 </div>
                 <Progress value={pt.length ? (done / pt.length) * 100 : 0} className="h-2" />
               </button>

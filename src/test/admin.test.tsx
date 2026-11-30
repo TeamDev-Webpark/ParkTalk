@@ -35,13 +35,32 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it.each([
+  ["admin@parktalk.co", "เริ่มต้นด้วยโครงการแรก", true],
+  ["dev1@parktalk.co", "คุณยังไม่ได้เข้าร่วมโครงการ", false],
+] as const)("shows the empty projects page for %s", async (email, heading, canCreate) => {
+  backend.getDb().projects.length = 0;
+  await login(email, DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/projects");
+  render(<App />);
+
+  expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+  if (canCreate) {
+    fireEvent.click(screen.getByRole("button", { name: "สร้างโครงการ" }));
+    expect(await screen.findByRole("dialog", { name: "สร้างโครงการใหม่" })).toBeInTheDocument();
+  } else {
+    expect(screen.queryByRole("button", { name: "สร้างโครงการ" })).not.toBeInTheDocument();
+    expect(screen.getByText(/ติดต่อผู้จัดการโครงการ/)).toBeInTheDocument();
+  }
+});
+
+it.each([
   ["/dashboard", /^สวัสดี /],
   ["/my-tasks", "งานของฉัน"],
-  ["/projects", "บอร์ดทั้งหมด"],
+  ["/projects", "โครงการทั้งหมด"],
   ["/projects/P1/board", "Open"],
   ["/tasks/PT-1", /^PT-1 · /],
   ["/team/workload", "ภาระงานทีม"],
-  ["/calendar", "ปฏิทินงาน"],
+  ["/calendar", "ปฏิทินรวม"],
   ["/notifications", "การแจ้งเตือน"],
   ["/profile", "ตั้งค่าโปรไฟล์"],
   ["/admin/permissions", "สิทธิ์ระดับระบบ"],
@@ -53,6 +72,121 @@ it.each([
   render(<App />);
   expect((await screen.findAllByRole("heading", { name: heading })).length).toBeGreaterThan(0);
   expect(screen.queryByText("เกิดข้อผิดพลาดในการแสดงผล")).not.toBeInTheDocument();
+});
+
+it("applies the saved board theme across pages and persists a change in the navbar", async () => {
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  localStorage.setItem("parktalk-board-theme:U1", "light");
+  window.history.replaceState(null, "", "/projects/P1/board");
+  const { unmount } = render(<App />);
+
+  const theme = await screen.findByRole("button", { name: "ธีมสว่าง" });
+  expect(theme).toHaveAttribute("aria-pressed", "true");
+  expect(document.documentElement).toHaveAttribute("data-theme", "light");
+  expect(screen.getByRole("img", { name: "WEBPARK" })).toHaveAttribute("src", "/brand/webpark-logo.png");
+
+  fireEvent.click(screen.getByRole("link", { name: "โครงการทั้งหมด" }));
+  expect(await screen.findByRole("heading", { name: "โครงการทั้งหมด" })).toBeInTheDocument();
+  expect(document.documentElement).toHaveAttribute("data-theme", "light");
+  fireEvent.click(screen.getByRole("button", { name: "ธีมสว่าง" }));
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  expect(screen.getByRole("img", { name: "WEBPARK" })).toHaveAttribute("src", "/brand/webpark-logo-dark.png");
+
+  unmount();
+  window.history.replaceState(null, "", "/admin");
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "แดชบอร์ดผู้ดูแล" })).toBeInTheDocument();
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+});
+
+it("previews a valid drop into an empty column and shows why a restricted column rejects it", async () => {
+  backend.getDb().tasks = backend.getDb().tasks.filter((task) => task.id === "PT-1");
+  backend.getDb().projects[0].listColors = { open: "#aabbcc", testing: "#112233" };
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/projects/P1/board");
+  const { container } = render(<App />);
+
+  const open = await screen.findByRole("region", { name: "Open 0 การ์ด" });
+  const testing = screen.getByRole("region", { name: "Testing 0 การ์ด" });
+  const card = container.querySelector('[data-card="PT-1"]')!;
+  expect(within(open).getByRole("button", { name: "เพิ่มการ์ด" })).toBeInTheDocument();
+  expect(within(open).queryByText("วางการ์ดที่นี่")).not.toBeInTheDocument();
+
+  const hit = vi.fn().mockReturnValue(open);
+  const original = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: hit });
+  try {
+    fireEvent(card, new MouseEvent("pointerdown", { bubbles: true, clientX: 10 }));
+    fireEvent(window, new MouseEvent("pointermove", { clientX: 25 }));
+    expect(open).toHaveStyle("border-color: #aabbcc");
+    expect(within(open).getByText("วางการ์ดที่นี่")).toHaveStyle("border-color: #aabbcc");
+    expect(container.querySelector('[data-card="PT-1"][tabindex="-1"]')).toHaveStyle("--tw-ring-color: #aabbcc");
+
+    hit.mockReturnValue(testing);
+    fireEvent(window, new MouseEvent("pointermove", { clientX: 40 }));
+    expect(within(open).queryByText("วางการ์ดที่นี่")).not.toBeInTheDocument();
+    expect(within(testing).getByText("งานที่ต้องตรวจรับต้องผ่าน Review ก่อน")).toBeInTheDocument();
+    expect(testing).toHaveClass("border-red-500/70");
+    expect(testing.style.borderColor).toBe("");
+    expect(within(testing).queryByText("วางการ์ดที่นี่")).not.toBeInTheDocument();
+
+    fireEvent(window, new MouseEvent("pointercancel"));
+    expect(within(testing).queryByText("งานที่ต้องตรวจรับต้องผ่าน Review ก่อน")).not.toBeInTheDocument();
+  } finally {
+    if (original) Object.defineProperty(document, "elementFromPoint", original);
+    else Reflect.deleteProperty(document, "elementFromPoint");
+  }
+});
+
+it("fills the timeline through today's marker while keeping completed and overdue styles", async () => {
+  const date = (offset: number) => {
+    const day = new Date();
+    day.setHours(12, 0, 0, 0);
+    day.setDate(day.getDate() + offset);
+    return day.toISOString();
+  };
+  const tasks = backend.getDb().tasks;
+  const base = tasks.find((task) => task.id === "PT-1")!;
+  backend.getDb().tasks = [
+    { ...base, title: "Active timeline", startDate: date(-2), dueDate: date(2) },
+    { ...base, id: "PT-2", title: "Future timeline", startDate: date(1), dueDate: date(2) },
+    { ...base, id: "PT-3", title: "Overdue timeline", startDate: date(-3), dueDate: date(-1) },
+    { ...base, id: "PT-4", title: "Completed timeline", status: "done", startDate: date(-3), dueDate: date(-1) },
+  ];
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/projects/P1/board?view=timeline");
+  render(<App />);
+
+  const active = await screen.findByRole("button", { name: /Active timeline/ });
+  expect(active.querySelector(".bg-secondary")).toHaveStyle({ width: "87px" });
+  expect(screen.getByRole("button", { name: /Future timeline/ }).querySelector(".bg-secondary")).toBeNull();
+  const overdue = screen.getByRole("button", { name: /Overdue timeline/ });
+  expect(overdue.querySelector(".bg-secondary")).toHaveStyle({ width: "102px" });
+  expect(overdue.querySelector(".ring-red-500")).toBeInTheDocument();
+  const completed = screen.getByRole("button", { name: /Completed timeline/ });
+  expect(completed.querySelector('[class*="bg-emerald-500"]')).toBeInTheDocument();
+  expect(completed.querySelector(".bg-secondary")).toBeNull();
+});
+
+it("switches board views from the toolbar and returns from project calendar to the global calendar", async () => {
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/projects/P1/board");
+  render(<App />);
+
+  const views = await screen.findByRole("navigation", { name: "มุมมองบอร์ด" });
+  const table = within(views).getByRole("button", { name: "ตาราง" });
+  fireEvent.click(table);
+  expect(table).toHaveAttribute("aria-current", "page");
+  expect(window.location.search).toBe("?view=table");
+  fireEvent.click(within(views).getByRole("button", { name: "ไทม์ไลน์" }));
+  expect(screen.getByRole("button", { name: "สร้างการ์ด" })).toBeInTheDocument();
+  fireEvent.click(within(views).getByRole("button", { name: "ปฏิทินโครงการ" }));
+  expect(await screen.findByRole("heading", { name: /^ปฏิทินโครงการ · / })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "กลับไปบอร์ดโครงการ" })).toHaveAttribute("href", "/projects/P1/board");
+  expect(window.location.search).toBe("?project=P1");
+  fireEvent.click(screen.getByRole("link", { name: "ปฏิทินรวม" }));
+  expect(window.location.search).toBe("");
+  expect(screen.getByRole("heading", { name: "ปฏิทินรวม" })).toBeInTheDocument();
 });
 
 it("shows the admin overview and lets Super Admin edit a user's details", async () => {
@@ -97,7 +231,7 @@ it.each(["sidebar", "mobile menu"])("goes from the admin area to the boards page
   }
   fireEvent.click(within(menu).getByRole("link", { name: "ไปหน้าบอร์ด" }));
 
-  expect(await screen.findByRole("heading", { name: "บอร์ดทั้งหมด" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "โครงการทั้งหมด" })).toBeInTheDocument();
   expect(window.location.pathname).toBe("/projects");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

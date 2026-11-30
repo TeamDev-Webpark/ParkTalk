@@ -22,6 +22,20 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
   documents: "Documents",
 };
 
+export const LIST_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+
+export const DEFAULT_LIST_COLORS: Record<TaskStatus, string> = {
+  open: "#94a3b8",
+  todo: "#818cf8",
+  in_progress: "#38bdf8",
+  review: "#c084fc",
+  testing: "#fbbf24",
+  deploy: "#fb923c",
+  done: "#4ade80",
+  standby: "#64748b",
+  documents: "#2dd4bf",
+};
+
 /** Column subtitle: "{n} …" */
 export const STATUS_TH: Record<TaskStatus, string> = {
   open: "งานรอคัดกรอง",
@@ -65,13 +79,13 @@ export const CREATABLE_STATUSES: TaskStatus[] = ["open", "todo", "in_progress", 
 export const UNTIMED_STATUSES: TaskStatus[] = ["done", "documents"];
 
 export const LABELS: { key: string; name: string; bar: string; chip: string }[] = [
-  { key: "frontend", name: "Frontend", bar: "bg-sky-400", chip: "bg-sky-400/15 text-sky-300" },
-  { key: "backend", name: "Backend", bar: "bg-emerald-400", chip: "bg-emerald-400/15 text-emerald-300" },
-  { key: "uiux", name: "UI/UX", bar: "bg-fuchsia-400", chip: "bg-fuchsia-400/15 text-fuchsia-300" },
-  { key: "qa", name: "QA / Test", bar: "bg-amber-400", chip: "bg-amber-400/15 text-amber-300" },
-  { key: "devops", name: "DevOps", bar: "bg-violet-400", chip: "bg-violet-400/15 text-violet-300" },
-  { key: "bug", name: "Bug", bar: "bg-rose-500", chip: "bg-rose-500/15 text-rose-300" },
-  { key: "docs", name: "Docs", bar: "bg-slate-300", chip: "bg-slate-300/15 text-slate-200" },
+  { key: "frontend", name: "Frontend", bar: "bg-sky-400", chip: "bg-sky-400/15 text-sky-300 theme-light:text-sky-800" },
+  { key: "backend", name: "Backend", bar: "bg-emerald-400", chip: "bg-emerald-400/15 text-emerald-300 theme-light:text-emerald-800" },
+  { key: "uiux", name: "UI/UX", bar: "bg-fuchsia-400", chip: "bg-fuchsia-400/15 text-fuchsia-300 theme-light:text-fuchsia-800" },
+  { key: "qa", name: "QA / Test", bar: "bg-amber-400", chip: "bg-amber-400/15 text-amber-300 theme-light:text-amber-800" },
+  { key: "devops", name: "DevOps", bar: "bg-violet-400", chip: "bg-violet-400/15 text-violet-300 theme-light:text-violet-800" },
+  { key: "bug", name: "Bug", bar: "bg-rose-500", chip: "bg-rose-500/15 text-rose-300 theme-light:text-rose-800" },
+  { key: "docs", name: "Docs", bar: "bg-slate-300", chip: "bg-slate-300/15 text-slate-200 theme-light:text-slate-800" },
 ];
 
 export const labelOf = (key: string) => LABELS.find((l) => l.key === key);

@@ -75,6 +75,8 @@ export async function loadDatabase(tx: Prisma.TransactionClient): Promise<Databa
   const lists = await tx.$queryRaw<{ id: string; board_id: string; name: string }[]>`SELECT id, board_id, name FROM board_lists ORDER BY created_at, id`;
   const taskLists = await tx.$queryRaw<{ task_id: string; list_id: string }[]>`SELECT task_id, list_id FROM task_board_lists`;
   const listByTask = new Map(taskLists.map(({ task_id, list_id }) => [task_id, list_id]));
+  const listColors = await tx.$queryRaw<{ project_id: string; colors: Record<string, string> }[]>`SELECT project_id, colors FROM project_list_colors`;
+  const colorsByProject = new Map(listColors.map(({ project_id, colors }) => [project_id, colors]));
   const favorites = await tx.$queryRaw<{ user_id: string; project_id: string }[]>`SELECT user_id, project_id FROM user_project_favorites`;
   const favoriteIds = new Map<string, string[]>();
   for (const favorite of favorites) {
@@ -114,6 +116,7 @@ export async function loadDatabase(tx: Prisma.TransactionClient): Promise<Databa
       description: project.description ?? "",
       startDate: project.startDate ?? undefined,
       endDate: project.endDate ?? undefined,
+      listColors: colorsByProject.get(String(project.id)),
       boards: rows.boards.filter((board) => board.projectId === project.id)
         .map(({ projectId: _project, permissions: boardPermissions, ...board }) => ({
           ...board,
@@ -196,7 +199,16 @@ export async function writeChanges(tx: Prisma.TransactionClient, before: Databas
     deletions.set(table, [...existing.values()].map((row) => rowKey(table, row)));
   }
   const oldLists = new Set(before.projects.flatMap((project) => project.boards.flatMap((board) => (board.lists ?? []).map((list) => list.id))));
+  const previousColors = new Map(before.projects.map(({ id, listColors }) => [id, listColors ?? {}]));
   for (const project of after.projects) {
+    const colors = project.listColors ?? {};
+    if (JSON.stringify(previousColors.get(project.id) ?? {}) !== JSON.stringify(colors)) {
+      if (Object.keys(colors).length) {
+        await tx.$executeRaw`INSERT INTO project_list_colors (project_id, colors) VALUES (${project.id}, CAST(${JSON.stringify(colors)} AS jsonb)) ON CONFLICT (project_id) DO UPDATE SET colors = EXCLUDED.colors`;
+      } else {
+        await tx.$executeRaw`DELETE FROM project_list_colors WHERE project_id = ${project.id}`;
+      }
+    }
     for (const board of project.boards) {
       for (const list of board.lists ?? []) {
         if (!oldLists.has(list.id)) {

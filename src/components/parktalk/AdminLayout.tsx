@@ -7,6 +7,7 @@ import { logout, useCurrentUser } from "@/lib/parktalk/store";
 import { cn } from "@/lib/utils";
 import { ParkTalkLogo } from "./ParkTalkLogo";
 import { UserAvatar } from "./UserAvatar";
+import { ThemeToggle } from "./ThemeToggle";
 
 const links = [
   { to: "/admin", label: "แดชบอร์ดผู้ดูแล", icon: LayoutDashboard },
@@ -70,13 +71,16 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card lg:flex">
-        <Link to="/admin" className="flex items-center gap-3 border-b px-5 py-5" aria-label="ParkTalk ผู้ดูแลระบบ">
-          <ParkTalkLogo />
-          <div>
-            <p className="font-semibold">ParkTalk</p>
-            <p className="text-xs text-muted-foreground">ผู้ดูแลระบบ</p>
-          </div>
-        </Link>
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-5">
+          <Link to="/admin" className="flex items-center gap-3" aria-label="ParkTalk ผู้ดูแลระบบ">
+            <ParkTalkLogo />
+            <div>
+              <p className="font-semibold">ParkTalk</p>
+              <p className="text-xs text-muted-foreground">ผู้ดูแลระบบ</p>
+            </div>
+          </Link>
+          <ThemeToggle />
+        </div>
         {boardLink}
         {navigation}
         {account}
@@ -100,6 +104,7 @@ export default function AdminLayout() {
           <Link to="/admin" className="flex items-center gap-2 text-sm font-semibold">
             <ParkTalkLogo className="h-6 w-6" /> ParkTalk ผู้ดูแลระบบ
           </Link>
+          <ThemeToggle className="ml-auto" />
         </header>
         <main className="mx-auto w-full max-w-screen-2xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
           <Outlet />

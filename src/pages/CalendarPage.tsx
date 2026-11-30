@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   addDays,
   addMonths,
@@ -14,7 +14,7 @@ import {
   startOfWeek,
 } from "date-fns";
 import { th } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import AppLayout from "@/components/parktalk/AppLayout";
 import { PriorityBadge, StatusBadge, TimeBadge } from "@/components/parktalk/Badges";
 import { EmptyState } from "@/components/parktalk/EmptyState";
@@ -33,15 +33,15 @@ type View = "month" | "week" | "day";
 const ALL = "all";
 
 const CHIP: Record<TaskStatus, string> = {
-  open: "bg-slate-400/15 text-slate-200 border-slate-400/40",
-  todo: "bg-sky-400/15 text-sky-200 border-sky-400/40",
-  in_progress: "bg-amber-400/15 text-amber-200 border-amber-400/40",
-  review: "bg-violet-400/15 text-violet-200 border-violet-400/40",
-  testing: "bg-cyan-400/15 text-cyan-200 border-cyan-400/40",
-  deploy: "bg-fuchsia-400/15 text-fuchsia-200 border-fuchsia-400/40",
-  done: "bg-emerald-400/15 text-emerald-200 border-emerald-400/40 line-through opacity-70",
-  standby: "bg-orange-400/15 text-orange-200 border-orange-400/40",
-  documents: "bg-slate-300/10 text-slate-200 border-slate-300/30",
+  open: "bg-slate-400/15 text-slate-200 theme-light:text-slate-800 border-slate-400/40",
+  todo: "bg-sky-400/15 text-sky-200 theme-light:text-sky-800 border-sky-400/40",
+  in_progress: "bg-amber-400/15 text-amber-200 theme-light:text-amber-800 border-amber-400/40",
+  review: "bg-violet-400/15 text-violet-200 theme-light:text-violet-800 border-violet-400/40",
+  testing: "bg-cyan-400/15 text-cyan-200 theme-light:text-cyan-800 border-cyan-400/40",
+  deploy: "bg-fuchsia-400/15 text-fuchsia-200 theme-light:text-fuchsia-800 border-fuchsia-400/40",
+  done: "bg-emerald-400/15 text-emerald-200 theme-light:text-emerald-800 border-emerald-400/40 line-through opacity-70",
+  standby: "bg-orange-400/15 text-orange-200 theme-light:text-orange-800 border-orange-400/40",
+  documents: "bg-slate-300/10 text-slate-200 theme-light:text-slate-800 border-slate-300/30",
 };
 
 const WEEK_OPTS = { weekStartsOn: 1 as const };
@@ -52,13 +52,20 @@ export default function CalendarPage() {
   const navigate = useNavigate();
   const [view, setView] = useState<View>("month");
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
-  const [params] = useSearchParams();
-  const [projectId, setProjectId] = useState(() => params.get("project") ?? ALL);
-  const [memberId, setMemberId] = useState(() => params.get("member") ?? ALL);
+  const [params, setParams] = useSearchParams();
+  const projectId = params.get("project") ?? ALL;
+  const memberId = params.get("member") ?? ALL;
+  const setMemberId = (id: string) => {
+    const next = new URLSearchParams(params);
+    if (id === ALL) next.delete("member");
+    else next.set("member", id);
+    setParams(next, { replace: true });
+  };
   const [createFor, setCreateFor] = useState<Date | null>(null);
 
   const projects = useMemo(() => visibleProjects(db, me), [db, me]);
-  const canCreate = projects.some((p) => can(db, me, "createTask", p));
+  const selectedProject = projects.find((project) => project.id === projectId);
+  const canCreate = projects.some((p) => (projectId === ALL || p.id === projectId) && can(db, me, "createTask", p));
   const memberIds = useMemo(() => {
     const ps = projectId === ALL ? projects : projects.filter((p) => p.id === projectId);
     return [...new Set(ps.flatMap((p) => p.members.map((m) => m.userId)))];
@@ -125,8 +132,15 @@ export default function CalendarPage() {
   return (
     <AppLayout
       wide
-      title="ปฏิทินงาน"
-      subtitle={`งานที่ครบกำหนดในช่วงที่แสดง · เลยกำหนดทั้งหมด ${overdueInRange} งาน — คลิกวันที่เพื่อสร้างงาน คลิกงานเพื่อดูรายละเอียด`}
+      title={selectedProject ? `ปฏิทินโครงการ · ${selectedProject.name}` : "ปฏิทินรวม"}
+      subtitle={`${selectedProject ? "กำหนดส่งงานในโครงการนี้" : projectId === ALL ? "กำหนดส่งงานจากทุกโครงการที่คุณเข้าถึงได้" : "ไม่พบโครงการหรือคุณไม่มีสิทธิ์เข้าถึง"} · เลยกำหนดในช่วงที่แสดง ${overdueInRange} งาน`}
+      actions={selectedProject && (
+        <Button asChild variant="outline" size="sm">
+          <Link to={`/projects/${selectedProject.id}/board`}>
+            <ArrowLeft className="h-4 w-4" /> กลับไปบอร์ดโครงการ
+          </Link>
+        </Button>
+      )}
     >
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
@@ -136,8 +150,14 @@ export default function CalendarPage() {
         </div>
         <h2 className="text-xl font-semibold min-w-48">{heading}</h2>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Select value={projectId} onValueChange={(v) => { setProjectId(v); setMemberId(ALL); }}>
-            <SelectTrigger className="h-9 w-44 bg-card"><SelectValue /></SelectTrigger>
+          <Select value={projectId} onValueChange={(id) => {
+            const next = new URLSearchParams(params);
+            next.delete("member");
+            if (id === ALL) next.delete("project");
+            else next.set("project", id);
+            setParams(next, { replace: true });
+          }}>
+            <SelectTrigger aria-label="เลือกโครงการ" className="h-9 w-44 bg-card"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={ALL}>ทุกโครงการ</SelectItem>
               {projects.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}

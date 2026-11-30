@@ -67,6 +67,7 @@ export interface Project {
   endDate?: string;
   members: ProjectMember[];
   boards: Board[];
+  listColors?: Record<string, string>;
   archived: boolean;
   createdAt: string;
 }

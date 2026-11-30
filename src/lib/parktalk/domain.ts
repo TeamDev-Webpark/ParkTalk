@@ -1,4 +1,4 @@
-import { CREATABLE_STATUSES, DEFAULT_PERMISSIONS, IMAGE_ATTACHMENT_EXTENSION, STAGE, STATUS_LABEL, UNTIMED_STATUSES } from "./constants.js";
+import { CREATABLE_STATUSES, DEFAULT_PERMISSIONS, IMAGE_ATTACHMENT_EXTENSION, LIST_COLOR_PATTERN, STAGE, STATUS_LABEL, STATUS_ORDER, UNTIMED_STATUSES } from "./constants.js";
 import {
   PermissionError,
   can,
@@ -507,6 +507,24 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     });
   }
 
+  function setListColor(projectId: string, listId: string, color: string | null) {
+    commit((d) => {
+      const user = actor(d);
+      const project = findProject(d, projectId);
+      if (!canManageBoardPermissions(user, project)) throw new PermissionError("คุณไม่มีสิทธิ์เปลี่ยนสีลิสต์ในโครงการนี้");
+      const status = STATUS_ORDER.find((entry) => entry === listId);
+      const custom = project.boards.flatMap((board) => board.lists ?? []).find((list) => list.id === listId);
+      if (!status && !custom) throw new Error("ไม่พบลิสต์ในโครงการนี้");
+      if (color !== null && !LIST_COLOR_PATTERN.test(color)) throw new Error("ใช้รหัสสีรูปแบบ #RRGGBB");
+      const colors = project.listColors ??= {};
+      const next = color?.toLowerCase();
+      if (colors[listId] === next) return;
+      if (next) colors[listId] = next;
+      else delete colors[listId];
+      audit(d, user.id, "list_color", "project", project.id, `${status ? STATUS_LABEL[status] : custom?.name} · ${next ?? "สีเริ่มต้น"}`);
+    });
+  }
+
   /** Rewrites the order of a whole list (column "sort" menu). */
   function reorderList(ids: string[]) {
     commit((d) => {
@@ -805,6 +823,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       requirePerm(d, user, "createBoard", project);
       if (d.tasks.some((t) => t.boardId === boardId)) throw new Error("ย้ายหรือลบงานใน Board นี้ก่อน");
       if (project.boards.length <= 1) throw new Error("โครงการต้องมีอย่างน้อย 1 Board");
+      for (const list of project.boards.find((board) => board.id === boardId)?.lists ?? []) {
+        if (project.listColors) delete project.listColors[list.id];
+      }
       project.boards = project.boards.filter((b) => b.id !== boardId);
       audit(d, user.id, "delete_board", "project", projectId, "ลบ Board");
     });
@@ -978,6 +999,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     moveTask,
     moveTaskToList,
     createBoardList,
+    setListColor,
     reorderList,
     addChecklistItem,
     toggleChecklistItem,
