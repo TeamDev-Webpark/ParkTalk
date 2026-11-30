@@ -84,6 +84,24 @@ it("shows the admin overview and lets Super Admin edit a user's details", async 
   expect(backend.getDb().auditLogs.some((log) => log.action === "update" && log.entityId === developer.id)).toBe(true);
 });
 
+it.each(["sidebar", "mobile menu"])("goes from the admin area to the boards page from the %s", async (place) => {
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/admin");
+  render(<App />);
+  await screen.findByRole("heading", { name: "แดชบอร์ดผู้ดูแล" });
+
+  let menu = screen.getByRole("complementary");
+  if (place === "mobile menu") {
+    fireEvent.click(screen.getByRole("button", { name: "เปิดเมนูผู้ดูแลระบบ" }));
+    menu = await screen.findByRole("dialog");
+  }
+  fireEvent.click(within(menu).getByRole("link", { name: "ไปหน้าบอร์ด" }));
+
+  expect(await screen.findByRole("heading", { name: "บอร์ดทั้งหมด" })).toBeInTheDocument();
+  expect(window.location.pathname).toBe("/projects");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
 it.each([false, true])("opens the admin dashboard and stores the session according to remember=%s", async (remember) => {
   window.history.replaceState(null, "", "/login");
   render(<App />);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ClipboardList, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { ClipboardList, KanbanSquare, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, UsersRound } from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -27,6 +27,14 @@ export default function AdminLayout() {
     logout();
     navigate("/login", { replace: true });
   };
+
+  const boardLink = (
+    <div className="border-b px-3 py-4">
+      <Button asChild size="sm" variant="outline" className="w-full justify-start">
+        <Link to="/projects"><KanbanSquare className="h-4 w-4" aria-hidden="true" /> ไปหน้าบอร์ด</Link>
+      </Button>
+    </div>
+  );
 
   const navigation = (
     <nav aria-label="เมนูผู้ดูแลระบบ" className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -69,6 +77,7 @@ export default function AdminLayout() {
             <p className="text-xs text-muted-foreground">ผู้ดูแลระบบ</p>
           </div>
         </Link>
+        {boardLink}
         {navigation}
         {account}
       </aside>
@@ -83,6 +92,7 @@ export default function AdminLayout() {
                 <SheetTitle>ParkTalk</SheetTitle>
                 <SheetDescription>ผู้ดูแลระบบ</SheetDescription>
               </SheetHeader>
+              {boardLink}
               {navigation}
               {account}
             </SheetContent>
