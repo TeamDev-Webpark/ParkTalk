@@ -377,10 +377,10 @@ INSERT INTO system_settings (
     '09:00',
     '18:00',
     '{
-        "super_admin": {"manageUsers": true, "createProject": true, "createBoard": true, "inviteMember": true, "createTask": true, "editOthersTask": true, "assignTask": true, "selfAssign": true, "updateOwnTask": true, "changeDueDate": true, "reviewClose": true, "viewAllProjects": true},
-        "project_manager": {"manageUsers": false, "createProject": true, "createBoard": true, "inviteMember": true, "createTask": true, "editOthersTask": true, "assignTask": true, "selfAssign": true, "updateOwnTask": true, "changeDueDate": true, "reviewClose": true, "viewAllProjects": true},
-        "team_leader": {"manageUsers": false, "createProject": false, "createBoard": true, "inviteMember": true, "createTask": true, "editOthersTask": true, "assignTask": true, "selfAssign": true, "updateOwnTask": true, "changeDueDate": true, "reviewClose": true, "viewAllProjects": false},
-        "developer": {"manageUsers": false, "createProject": false, "createBoard": false, "inviteMember": false, "createTask": true, "editOthersTask": false, "assignTask": false, "selfAssign": true, "updateOwnTask": true, "changeDueDate": false, "reviewClose": false, "viewAllProjects": false}
+        "super_admin": {"manageUsers": true, "createProject": true, "createTask": true, "editOthersTask": true, "assignTask": true, "selfAssign": true, "updateOwnTask": true, "changeDueDate": true, "reviewClose": true, "viewAllProjects": true, "viewAuditLog": true, "leadProjects": true},
+        "project_manager": {"manageUsers": false, "createProject": true, "createTask": true, "editOthersTask": true, "assignTask": true, "selfAssign": true, "updateOwnTask": true, "changeDueDate": true, "reviewClose": true, "viewAllProjects": true, "viewAuditLog": false, "leadProjects": true},
+        "team_leader": {"manageUsers": false, "createProject": false, "createTask": true, "editOthersTask": true, "assignTask": true, "selfAssign": true, "updateOwnTask": true, "changeDueDate": true, "reviewClose": true, "viewAllProjects": false, "viewAuditLog": false, "leadProjects": false},
+        "developer": {"manageUsers": false, "createProject": false, "createTask": true, "editOthersTask": false, "assignTask": false, "selfAssign": true, "updateOwnTask": true, "changeDueDate": false, "reviewClose": false, "viewAllProjects": false, "viewAuditLog": false, "leadProjects": false}
     }'::jsonb
 )
 ON CONFLICT (id) DO NOTHING;

@@ -1,18 +1,28 @@
-import { CREATABLE_STATUSES, DEFAULT_PERMISSIONS, IMAGE_ATTACHMENT_EXTENSION, LIST_COLOR_PATTERN, STAGE, STATUS_LABEL, STATUS_ORDER, UNTIMED_STATUSES } from "./constants.js";
+import { CREATABLE_STATUSES, IMAGE_ATTACHMENT_EXTENSION, LIST_COLOR_PATTERN, STAGE, STATUS_LABEL, STATUS_ORDER, UNTIMED_STATUSES } from "./constants.js";
 import {
   PermissionError,
+  accountRoleChangeImpact,
   can,
   canDeleteProject,
+  canInProject,
   canDeleteTask,
   canEditTask,
   canManageBoardPermissions,
   canReview,
   canViewProject,
+  deactivateBlocker,
+  defaultBoardPermissions,
   isBoardAction,
   isInvolved,
   isMember,
+  isSystemAction,
+  lockedSystemPermission,
   moveDeniedReason,
   moveKind,
+  permissionsVersion,
+  projectRoleChangeDenied,
+  systemPermission,
+  userDeleteBlocker,
 } from "./permissions.js";
 import { HOUR, fmtDateTime } from "./time.js";
 import type {
@@ -27,6 +37,7 @@ import type {
   Recurrence,
   Role,
   Settings,
+  SystemAction,
   Task,
   TaskStatus,
   User,
@@ -758,8 +769,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const user = actor(d);
       const task = findTask(d, id);
       const project = findProject(d, task.projectId);
-      if (!isMember(project, user.id) && !can(d, user, "viewAllProjects")) {
-        throw new PermissionError("คุณไม่ได้อยู่ในโครงการนี้");
+      // "ดูทุก Project" is read-only: only members (and Super Admin) take part.
+      if (!isMember(project, user.id) && user.role !== "super_admin") {
+        throw new PermissionError("คอมเมนต์ได้เฉพาะสมาชิกโครงการ");
       }
       if (!body.trim()) throw new Error("กรุณาพิมพ์ความคิดเห็น");
       const comment = { id: uid("M"), userId: user.id, body: body.trim(), createdAt: nowIso() };
@@ -790,7 +802,10 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       ensureProjectOwner(d, input.ownerId);
       const id = uid("P");
       const members: ProjectMember[] = [{ userId: input.ownerId, projectRole: "manager" }];
-      if (input.ownerId !== user.id && user.role !== "super_admin") members.push({ userId: user.id, projectRole: "manager" });
+      // The creator runs the project with the owner — as manager only if their account may lead projects.
+      if (input.ownerId !== user.id && user.role !== "super_admin") {
+        members.push({ userId: user.id, projectRole: systemPermission(d.settings.permissions, user.role, "leadProjects") ? "manager" : "leader" });
+      }
       const project: Project = {
         id,
         key,
@@ -798,7 +813,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
         description: input.description.trim(),
         ownerId: input.ownerId,
         members,
-        boards: [{ id: uid("B"), name: "Main", permissions: structuredClone(DEFAULT_PERMISSIONS) }],
+        boards: [{ id: uid("B"), name: "Main", permissions: defaultBoardPermissions() }],
         archived: false,
         createdAt: nowIso(),
       };
@@ -814,8 +829,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, id);
-      if (!(can(d, user, "createProject", project) && (user.role === "super_admin" || isMember(project, user.id)))) {
-        throw new PermissionError("คุณไม่มีสิทธิ์แก้ไขโครงการนี้");
+      if (!canInProject(user, project, "editProject")) throw new PermissionError("คุณไม่มีสิทธิ์แก้ไขโครงการนี้");
+      if (patch.ownerId !== undefined && patch.ownerId !== project.ownerId && !canInProject(user, project, "transferOwnership")) {
+        throw new PermissionError("โอนความเป็นเจ้าของได้เฉพาะเจ้าของโครงการหรือ Super Admin");
       }
       if (patch.name !== undefined && !patch.name.trim()) throw new Error("กรุณาระบุชื่อโครงการ");
       const startDate = "startDate" in patch ? patch.startDate : project.startDate;
@@ -872,15 +888,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, projectId);
-      requirePerm(d, user, "inviteMember", project);
-      const target = d.users.find((entry) => entry.id === userId && entry.active);
-      if (!target || target.role === "super_admin") {
-        throw new PermissionError("เลือกได้เฉพาะบัญชีที่เปิดใช้งานและไม่มีบทบาท Super Admin");
-      }
-      if (projectRole !== "member" && !can(d, user, "createProject", project)) {
-        throw new PermissionError("แต่งตั้ง Manager/Leader ได้เฉพาะ Project Manager ขึ้นไป");
-      }
       if (isMember(project, userId)) throw new Error("ผู้ใช้นี้เป็นสมาชิกอยู่แล้ว");
+      const denied = projectRoleChangeDenied(d, user, project, userId, null, projectRole);
+      if (denied) throw new PermissionError(denied);
       project.members.push({ userId, projectRole });
       audit(d, user.id, "add_member", "project", projectId, `เพิ่ม ${nameOf(d, userId)} (${projectRole})`);
     });
@@ -890,12 +900,13 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, projectId);
-      if (!can(d, user, "createProject", project)) throw new PermissionError("คุณไม่มีสิทธิ์เปลี่ยนบทบาทในโครงการ");
-      if (userId === user.id && user.role !== "super_admin") throw new PermissionError("ไม่สามารถปรับบทบาทของตนเองได้");
       const m = project.members.find((x) => x.userId === userId);
-      if (!m) return;
+      if (!m) throw new Error("ผู้ใช้นี้ไม่ได้เป็นสมาชิกโครงการ");
+      const denied = projectRoleChangeDenied(d, user, project, userId, m.projectRole, projectRole);
+      if (denied) throw new PermissionError(denied);
+      if (m.projectRole === projectRole) return;
+      audit(d, user.id, "member_role", "project", projectId, `${nameOf(d, userId)}: ${m.projectRole} → ${projectRole}`);
       m.projectRole = projectRole;
-      audit(d, user.id, "member_role", "project", projectId, `${nameOf(d, userId)} → ${projectRole}`);
     });
   }
 
@@ -903,12 +914,11 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, projectId);
-      requirePerm(d, user, "inviteMember", project);
       if (userId === project.ownerId) throw new Error("ไม่สามารถถอดเจ้าของโครงการได้");
       const target = project.members.find((m) => m.userId === userId);
-      if (target && target.projectRole !== "member" && !can(d, user, "createProject", project)) {
-        throw new PermissionError("ถอด Manager/Leader ได้เฉพาะ Project Manager ขึ้นไป");
-      }
+      if (!target) return;
+      const denied = projectRoleChangeDenied(d, user, project, userId, target.projectRole, null);
+      if (denied) throw new PermissionError(denied);
       project.members = project.members.filter((m) => m.userId !== userId);
       releaseOpenWork(d, user, userId, `ถอด ${nameOf(d, userId)} ออกจากโครงการ`, projectId);
       audit(d, user.id, "remove_member", "project", projectId, `ถอด ${nameOf(d, userId)}`);
@@ -919,9 +929,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, projectId);
-      requirePerm(d, user, "createBoard", project);
+      if (!canInProject(user, project, "createBoard")) throw new PermissionError("สร้าง Board ได้เฉพาะผู้ดูแลโครงการและหัวหน้าทีม");
       if (!name.trim()) throw new Error("กรุณาระบุชื่อ Board");
-      project.boards.push({ id: uid("B"), name: name.trim(), permissions: structuredClone(DEFAULT_PERMISSIONS) });
+      project.boards.push({ id: uid("B"), name: name.trim(), permissions: defaultBoardPermissions() });
       audit(d, user.id, "create_board", "project", projectId, `สร้าง Board "${name.trim()}"`);
     });
   }
@@ -930,7 +940,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, projectId);
-      requirePerm(d, user, "createBoard", project);
+      if (!canInProject(user, project, "deleteBoard")) throw new PermissionError("ลบ Board ได้เฉพาะผู้ดูแลโครงการ");
       if (d.tasks.some((t) => t.boardId === boardId)) throw new Error("ย้ายหรือลบงานใน Board นี้ก่อน");
       if (project.boards.length <= 1) throw new Error("โครงการต้องมีอย่างน้อย 1 Board");
       for (const list of project.boards.find((board) => board.id === boardId)?.lists ?? []) {
@@ -1047,6 +1057,23 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const target = d.users.find((u) => u.id === id);
       if (!target) throw new Error("ไม่พบผู้ใช้");
       if (patch.name !== undefined && !patch.name.trim()) throw new Error("กรุณาระบุชื่อ");
+      if (patch.role && patch.role !== target.role) {
+        const impact = accountRoleChangeImpact(d, id, patch.role);
+        if (impact.blockers.length) throw new Error(`เปลี่ยน Role ไม่ได้: ${impact.blockers.join("; ")}`);
+        for (const project of impact.demoted) {
+          const membership = project.members.find((m) => m.userId === id)!;
+          membership.projectRole = "leader";
+          audit(d, user.id, "member_role", "project", project.id, `${target.name}: manager → leader (Role บัญชีเปลี่ยนเป็น ${patch.role})`);
+          for (const manager of project.members.filter((m) => m.projectRole === "manager" && m.userId !== user.id)) {
+            notify(d, manager.userId, "reassigned", `บทบาทใน ${project.name} เปลี่ยน`, `${target.name} เปลี่ยนจากผู้ดูแลโครงการเป็นหัวหน้าทีม เพราะ Role บัญชีเปลี่ยน`, null);
+          }
+        }
+        for (const project of impact.leaves) {
+          // Super Admin sees and acts in every project, so a membership would only blur the roster.
+          project.members = project.members.filter((m) => m.userId !== id);
+          audit(d, user.id, "remove_member", "project", project.id, `ถอด ${target.name} (เป็น Super Admin แล้ว)`);
+        }
+      }
       Object.assign(target, patch);
       if (patch.name !== undefined) target.name = patch.name.trim();
       if (patch.department !== undefined) target.department = patch.department.trim();
@@ -1062,9 +1089,30 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const target = d.users.find((u) => u.id === id);
       if (!target) throw new Error("ไม่พบผู้ใช้");
       if (target.active === active) return;
+      const blocker = active ? null : deactivateBlocker(d, id);
+      if (blocker) throw new Error(`ปิดบัญชีไม่ได้: ${blocker}`);
       target.active = active;
       if (!active) releaseOpenWork(d, user, id, `ปิดบัญชี ${target.name}`);
       audit(d, user.id, active ? "activate" : "deactivate", "user", id, `${active ? "เปิด" : "ปิด"}บัญชี ${target.email} (ประวัติงานยังคงอยู่)`);
+    });
+  }
+
+  function deleteUser(id: string) {
+    commit((d) => {
+      const user = actor(d);
+      requirePerm(d, user, "manageUsers");
+      if (id === user.id) throw new PermissionError("ไม่สามารถลบบัญชีของตนเองได้");
+      const target = d.users.find((u) => u.id === id);
+      if (!target) throw new Error("ไม่พบผู้ใช้");
+      const blocker = userDeleteBlocker(d, id);
+      if (blocker) throw new Error(`ลบบัญชีนี้ไม่ได้เพราะ${blocker} — ให้ปิดบัญชีแทน`);
+      d.users = d.users.filter((u) => u.id !== id);
+      d.notifications = d.notifications.filter((n) => n.userId !== id);
+      for (const email of d.emails) if (email.toUserId === id) email.toUserId = null;
+      // The database clears these actors on delete (ON DELETE SET NULL); clear them here too.
+      for (const log of d.auditLogs) if (log.userId === id) log.userId = null;
+      // Earlier entries about this account keep its ID; this one keeps who it was.
+      audit(d, user.id, "delete", "user", id, `ลบบัญชี ${target.name} <${target.email}> (${target.role}) อย่างถาวร`);
     });
   }
 
@@ -1094,17 +1142,44 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     });
   }
 
+  /** Refuses a cell the system page may not change. */
+  function ensureSettablePermission(role: Role, action: Action): asserts action is SystemAction {
+    if (isBoardAction(action)) throw new PermissionError("กรุณาตั้งค่าสิทธิ์นี้ในบอร์ด");
+    if (action === "manageUsers") throw new PermissionError("สิทธิ์จัดการระบบสงวนไว้สำหรับ Super Admin");
+    if (!isSystemAction(action)) throw new PermissionError("สิทธิ์นี้ตั้งค่าที่หน้าโครงการ");
+    if (role === "super_admin") throw new PermissionError("สิทธิ์นี้ของ Super Admin ปิดไม่ได้");
+    const locked = lockedSystemPermission(role, action);
+    if (locked) throw new PermissionError(`สิทธิ์นี้ล็อกไว้: ${locked.reason}`);
+  }
+
   function setPermission(role: Role, action: Action, value: boolean) {
+    setPermissions([{ role, action, value }], permissionsVersion(db.settings.permissions));
+  }
+
+  /**
+   * Saves several cells of the system matrix at once. `expectedVersion` is the
+   * matrix the page was edited against; if someone saved in between, nothing
+   * is written. One audit entry lists every cell with its old and new value.
+   */
+  function setPermissions(changes: { role: Role; action: Action; value: boolean }[], expectedVersion: string) {
     commit((d) => {
       const user = actor(d);
       requirePerm(d, user, "manageUsers");
-      if (isBoardAction(action)) throw new PermissionError("กรุณาตั้งค่าสิทธิ์นี้ในบอร์ด");
-      if (action === "manageUsers") throw new PermissionError("สิทธิ์จัดการระบบสงวนไว้สำหรับ Super Admin");
-      if (role === "super_admin") {
-        throw new PermissionError("สิทธิ์นี้ของ Super Admin ปิดไม่ได้");
+      if (permissionsVersion(d.settings.permissions) !== expectedVersion) {
+        throw new Error("มีผู้อื่นแก้สิทธิ์ไปก่อนแล้ว — โหลดหน้าใหม่แล้วตรวจอีกครั้ง");
       }
-      d.settings.permissions[role][action] = value;
-      audit(d, user.id, "permission", "settings", `${role}.${action}`, `${role} · ${action} = ${value ? "อนุญาต" : "ไม่อนุญาต"}`);
+      const changed: string[] = [];
+      const lines: string[] = [];
+      for (const { role, action, value } of changes) {
+        ensureSettablePermission(role, action);
+        const before = systemPermission(d.settings.permissions, role, action);
+        if (before === value) continue;
+        d.settings.permissions[role][action] = value;
+        changed.push(`${role}.${action}`);
+        lines.push(`${role} · ${action}: ${before ? "อนุญาต" : "ไม่อนุญาต"} → ${value ? "อนุญาต" : "ไม่อนุญาต"}`);
+      }
+      if (!lines.length) return;
+      audit(d, user.id, "permission", "settings", changed.length === 1 ? changed[0] : "permissions", lines.join("\n"));
     });
   }
 
@@ -1119,7 +1194,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (role === "super_admin") {
         throw new PermissionError("สิทธิ์นี้ของ Super Admin ปิดไม่ได้");
       }
-      board.permissions ??= structuredClone(DEFAULT_PERMISSIONS);
+      board.permissions ??= defaultBoardPermissions();
       board.permissions[role][action] = value;
       audit(d, user.id, "permission", "project", project.id, `Board "${board.name}" · ${role} · ${action} = ${value ? "อนุญาต" : "ไม่อนุญาต"}`);
     });
@@ -1175,9 +1250,11 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     changePassword,
     updateUser,
     setUserActive,
+    deleteUser,
     resetPassword,
     updateSettings,
     setPermission,
+    setPermissions,
     setBoardPermission,
     markRead,
     markAllRead,

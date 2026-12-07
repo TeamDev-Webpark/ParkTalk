@@ -17,8 +17,6 @@ export type Recurrence = "none" | "daily" | "weekly" | "monthly";
 export type Action =
   | "manageUsers"
   | "createProject"
-  | "createBoard"
-  | "inviteMember"
   | "createTask"
   | "editOthersTask"
   | "assignTask"
@@ -26,7 +24,25 @@ export type Action =
   | "updateOwnTask"
   | "changeDueDate"
   | "reviewClose"
-  | "viewAllProjects";
+  | "viewAllProjects"
+  | "viewAuditLog"
+  | "leadProjects";
+
+/**
+ * Account-level permissions, set on the system permissions page. What happens
+ * inside a project follows the project role instead (see ProjectAction).
+ */
+export type SystemAction = Extract<Action, "createProject" | "viewAllProjects" | "viewAuditLog" | "leadProjects">;
+
+/** What a project role allows inside its project. */
+export type ProjectAction =
+  | "editProject"
+  | "transferOwnership"
+  | "deleteProject"
+  | "createBoard"
+  | "deleteBoard"
+  | "configureBoards"
+  | "manageMembers";
 
 export interface User {
   id: string;
@@ -41,9 +57,11 @@ export interface User {
   createdAt: string;
 }
 
+export type ProjectRole = "manager" | "leader" | "member";
+
 export interface ProjectMember {
   userId: string;
-  projectRole: "manager" | "leader" | "member";
+  projectRole: ProjectRole;
 }
 
 export type BoardAction = Extract<Action,

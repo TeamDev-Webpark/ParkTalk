@@ -6,6 +6,7 @@ import {
   Bell,
   CalendarDays,
   ChevronDown,
+  History,
   KanbanSquare,
   ListChecks,
   LogOut,
@@ -85,6 +86,8 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
   const myOpen = db.tasks.filter((t) => t.assigneeId === user.id && !["done", "documents"].includes(t.status)).length;
   const isAdmin = can(db, user, "manageUsers");
   const canViewWorkload = can(db, user, "assignTask");
+  // Super Admin reads the full log in the admin area; others granted it read their projects' history here.
+  const canViewHistory = !isAdmin && can(db, user, "viewAuditLog");
   const onBoard = location.pathname.startsWith("/projects") || location.pathname.startsWith("/tasks");
 
   const nav = [
@@ -94,7 +97,9 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
   ];
   const reportEntry = { to: "/dashboard", label: "รายงานรวม", icon: BarChart3 };
   const workloadEntry = { to: "/team/workload", label: "ภาระงานทีม", icon: UsersRound };
-  const onReports = location.pathname === reportEntry.to || location.pathname === workloadEntry.to;
+  const historyEntry = { to: "/history", label: "ประวัติการเปลี่ยนแปลง", icon: History };
+  const reportEntries = [reportEntry, ...(canViewWorkload ? [workloadEntry] : []), ...(canViewHistory ? [historyEntry] : [])];
+  const onReports = reportEntries.some((entry) => location.pathname === entry.to);
 
   const handleLogout = () => {
     logout();
@@ -139,7 +144,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
 
           <nav className="hidden lg:flex items-center gap-1 ml-2" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item))}
-            {canViewWorkload ? (
+            {reportEntries.length > 1 ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className={cn("flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-foreground/10", onReports ? "bg-foreground/10 text-foreground" : "text-muted-foreground")}>
@@ -147,8 +152,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
-                  <DropdownMenuItem asChild><NavLink to={reportEntry.to}>{reportEntry.label}</NavLink></DropdownMenuItem>
-                  <DropdownMenuItem asChild><NavLink to={workloadEntry.to}>{workloadEntry.label}</NavLink></DropdownMenuItem>
+                  {reportEntries.map((entry) => <DropdownMenuItem key={entry.to} asChild><NavLink to={entry.to}>{entry.label}</NavLink></DropdownMenuItem>)}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : navLink(reportEntry)}
@@ -218,8 +222,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
           </SheetHeader>
           <nav className="mt-6 space-y-1" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item, true))}
-            {navLink(reportEntry, true)}
-            {canViewWorkload && navLink(workloadEntry, true)}
+            {reportEntries.map((entry) => navLink(entry, true))}
           </nav>
         </SheetContent>
       </Sheet>

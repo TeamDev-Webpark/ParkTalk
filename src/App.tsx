@@ -22,7 +22,7 @@ import AdminUsers from "./pages/admin/AdminUsers.tsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
 import AdminPermissions from "./pages/admin/AdminPermissions.tsx";
 import AdminSettings from "./pages/admin/AdminSettings.tsx";
-import AdminAuditLogs from "./pages/admin/AdminAuditLogs.tsx";
+import AdminAuditLogs, { ProjectHistory } from "./pages/admin/AdminAuditLogs.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 /** Sends anyone not logged in to /login, remembering where they were going. */
@@ -33,6 +33,13 @@ function RequireAuth() {
   if (loading) return <main className="p-6" role="status">กำลังโหลดข้อมูล…</main>;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return <Outlet />;
+}
+
+function RequireHistory() {
+  const db = useDb();
+  const user = useCurrentUser();
+  if (can(db, user, "manageUsers")) return <Navigate to="/admin/audit-logs" replace />;
+  return can(db, user, "viewAuditLog") ? <ProjectHistory /> : <Navigate to="/dashboard" replace />;
 }
 
 function RequireAdmin() {
@@ -100,6 +107,7 @@ const App = () => {
                 <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/notifications" element={<Notifications />} />
                 <Route path="/profile" element={<ProfileSettings />} />
+                <Route path="/history" element={<RequireHistory />} />
                 <Route path="/admin" element={<RequireAdmin />}>
                   <Route index element={<AdminDashboard />} />
                   <Route path="users" element={<AdminUsers />} />

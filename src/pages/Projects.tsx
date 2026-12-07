@@ -12,19 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { ROLE_LABEL } from "@/lib/parktalk/constants";
-import { can, canDeleteProject, visibleProjects } from "@/lib/parktalk/permissions";
+import { PROJECT_ROLE_LABEL, ROLE_LABEL } from "@/lib/parktalk/constants";
+import { assignableProjectRoles, can, canDeleteProject, canInProject, projectRoleCeiling, outranks, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import { addMember, createProject, deleteBoard, deleteProject, removeMember, setMemberRole, updateProject, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { Switch } from "@/components/ui/switch";
 import { fmtDate, timeStatus } from "@/lib/parktalk/time";
-import type { ProjectMember } from "@/lib/parktalk/types";
-
-const PROJECT_ROLE_LABEL: Record<ProjectMember["projectRole"], string> = {
-  manager: "Project Manager",
-  leader: "Team Leader",
-  member: "สมาชิก",
-};
+import type { ProjectRole, User } from "@/lib/parktalk/types";
 
 export default function Projects() {
   const db = useDb();
@@ -210,13 +204,15 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
   const me = useCurrentUser();
   const project = db.projects.find((p) => p.id === projectId);
   const [newUser, setNewUser] = useState("");
-  const [newRole, setNewRole] = useState<ProjectMember["projectRole"]>("member");
+  const [newRole, setNewRole] = useState<ProjectRole>("member");
   const [confirm, setConfirm] = useState<{ kind: "member" | "board"; id: string; name: string } | null>(null);
   if (!project || !me) return null;
-  const canInvite = can(db, me, "inviteMember", project);
-  const canSetRole = can(db, me, "createProject", project);
-  const canBoards = can(db, me, "createBoard", project);
-  const canEdit = canSetRole && (me.role === "super_admin" || project.members.some((m) => m.userId === me.id));
+  // Roles I may hand out here; a role is offered to someone only up to what their account may hold.
+  const assignable = assignableProjectRoles(me, project);
+  const rolesFor = (user: User | undefined) => assignable.filter((role) => !user || !outranks(role, projectRoleCeiling(db, user.role)));
+  const canInvite = assignable.length > 0;
+  const canDeleteBoards = canInProject(me, project, "deleteBoard");
+  const canEdit = canInProject(me, project, "editProject");
   const confirmLoad = confirm?.kind === "member"
     ? db.tasks.filter((t) => t.projectId === project.id && t.status !== "done" &&
       (t.assigneeId === confirm.id || t.reviewerId === confirm.id || t.collaboratorIds.includes(confirm.id))).length
@@ -224,6 +220,8 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
   const confirmLists = confirm?.kind === "board" ? project.boards.find((b) => b.id === confirm.id)?.lists?.length ?? 0 : 0;
   const outsiders = db.users.filter((u) => u.active && u.role !== "super_admin" && !project.members.some((m) => m.userId === u.id));
   const selectedOutsider = outsiders.find((u) => u.id === newUser);
+  const newRoles = rolesFor(selectedOutsider);
+  const roleToAdd = newRoles.includes(newRole) ? newRole : "member";
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -237,6 +235,8 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
             const u = db.users.find((x) => x.id === m.userId);
             if (!u) return null;
             const load = db.tasks.filter((t) => t.projectId === project.id && t.assigneeId === u.id && !["done", "documents"].includes(t.status)).length;
+            // The owner, myself, and anyone ranked above what I may hand out are not mine to change.
+            const manageable = assignable.includes(m.projectRole) && m.userId !== project.ownerId && m.userId !== me.id;
             return (
               <li key={m.userId} className="flex items-center gap-3 py-2">
                 <UserAvatar user={u} />
@@ -244,15 +244,15 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
                   <div className="text-sm font-semibold truncate">{u.name} {!u.active && <span className="text-xs text-muted-foreground">(ปิดบัญชี)</span>}</div>
                   <div className="text-xs text-muted-foreground truncate">{ROLE_LABEL[u.role]} · งานค้าง {load}</div>
                 </div>
-                {canSetRole && m.userId !== project.ownerId ? (
-                  <Select value={m.projectRole} onValueChange={(v) => run(() => setMemberRole(project.id, u.id, v as ProjectMember["projectRole"]), "เปลี่ยนบทบาทแล้ว")}>
-                    <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>{(Object.keys(PROJECT_ROLE_LABEL) as ProjectMember["projectRole"][]).map((r) => <SelectItem key={r} value={r}>{PROJECT_ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
+                {manageable && rolesFor(u).length > 1 ? (
+                  <Select value={m.projectRole} onValueChange={(v) => run(() => setMemberRole(project.id, u.id, v as ProjectRole), "เปลี่ยนบทบาทแล้ว")}>
+                    <SelectTrigger className="h-8 w-40 text-xs" aria-label={`บทบาทในโครงการของ ${u.name}`}><SelectValue /></SelectTrigger>
+                    <SelectContent>{[...new Set([m.projectRole, ...rolesFor(u)])].map((r) => <SelectItem key={r} value={r}>{PROJECT_ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
                   </Select>
                 ) : (
-                  <span className="text-xs rounded-full bg-muted px-2 py-0.5">{m.userId === project.ownerId ? "Owner" : PROJECT_ROLE_LABEL[m.projectRole]}</span>
+                  <span className="text-xs rounded-full bg-muted px-2 py-0.5">{m.userId === project.ownerId ? `เจ้าของ · ${PROJECT_ROLE_LABEL[m.projectRole]}` : PROJECT_ROLE_LABEL[m.projectRole]}</span>
                 )}
-                {canInvite && m.userId !== project.ownerId && (
+                {manageable && (
                   <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" aria-label={`ถอด ${u.name}`} onClick={() => setConfirm({ kind: "member", id: u.id, name: u.name })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -270,14 +270,14 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
                 <SelectContent>{outsiders.map((u) => <SelectItem key={u.id} value={u.id}>{u.name} · {u.department}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            {canSetRole && (
-              <Select value={newRole} onValueChange={(v) => setNewRole(v as ProjectMember["projectRole"])}>
-                <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-                <SelectContent>{(Object.keys(PROJECT_ROLE_LABEL) as ProjectMember["projectRole"][]).map((r) => <SelectItem key={r} value={r}>{PROJECT_ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
+            {newRoles.length > 1 && (
+              <Select value={roleToAdd} onValueChange={(v) => setNewRole(v as ProjectRole)}>
+                <SelectTrigger className="w-40" aria-label="บทบาทในโครงการ"><SelectValue /></SelectTrigger>
+                <SelectContent>{newRoles.map((r) => <SelectItem key={r} value={r}>{PROJECT_ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
               </Select>
             )}
             <Button disabled={!selectedOutsider} onClick={async () => {
-              if (selectedOutsider && await run(() => addMember(project.id, selectedOutsider.id, canSetRole ? newRole : "member"), "เพิ่มสมาชิกแล้ว")) {
+              if (selectedOutsider && await run(() => addMember(project.id, selectedOutsider.id, roleToAdd), "เพิ่มสมาชิกแล้ว")) {
                 setNewUser("");
               }
             }}>
@@ -291,7 +291,7 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
             {project.boards.map((b) => (
               <li key={b.id} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-sm">
                 {b.name}
-                {canBoards && project.boards.length > 1 && (
+                {canDeleteBoards && project.boards.length > 1 && (
                   <button className="text-muted-foreground hover:text-destructive" aria-label={`ลบบอร์ด ${b.name}`} onClick={() => setConfirm({ kind: "board", id: b.id, name: b.name })}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -338,7 +338,9 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
 /** Name, description, dates, owner and archive state of a project. */
 function ProjectDetailsForm({ projectId }: { projectId: string }) {
   const db = useDb();
+  const me = useCurrentUser();
   const project = db.projects.find((p) => p.id === projectId)!;
+  const canTransfer = canInProject(me, project, "transferOwnership");
   const initial = () => ({
     name: project.name,
     description: project.description,
@@ -364,7 +366,7 @@ function ProjectDetailsForm({ projectId }: { projectId: string }) {
         description: form.description.trim(),
         startDate: form.startDate || null,
         endDate: form.endDate || null,
-        ownerId: form.ownerId,
+        ...(form.ownerId !== project.ownerId ? { ownerId: form.ownerId } : {}),
         archived: form.archived,
       }), "บันทึกข้อมูลโครงการแล้ว");
     } finally {
@@ -396,10 +398,11 @@ function ProjectDetailsForm({ projectId }: { projectId: string }) {
       {datesInvalid && <p className="text-sm text-destructive">วันสิ้นสุดต้องไม่ก่อนวันเริ่มโครงการ</p>}
       <div className="space-y-1.5">
         <Label htmlFor="pd-owner">เจ้าของโครงการ</Label>
-        <Select value={form.ownerId} onValueChange={(v) => set("ownerId", v)}>
-          <SelectTrigger id="pd-owner"><SelectValue /></SelectTrigger>
+        <Select value={form.ownerId} onValueChange={(v) => set("ownerId", v)} disabled={!canTransfer}>
+          <SelectTrigger id="pd-owner" aria-describedby={canTransfer ? undefined : "pd-owner-hint"}><SelectValue /></SelectTrigger>
           <SelectContent>{owners.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
         </Select>
+        {!canTransfer && <p id="pd-owner-hint" className="text-xs text-muted-foreground">โอนความเป็นเจ้าของได้เฉพาะเจ้าของโครงการหรือ Super Admin</p>}
       </div>
       <label className="flex items-center gap-2 text-sm">
         <Switch checked={form.archived} onCheckedChange={(v) => set("archived", v)} aria-label="เก็บโครงการถาวร" />

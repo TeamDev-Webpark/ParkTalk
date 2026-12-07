@@ -22,6 +22,11 @@ beforeEach(() => {
         backend.updateUser(id, patch);
       }
       if (name === "updateSettings") backend.updateSettings(JSON.parse(String(options?.body))[0]);
+      if (name === "deleteUser") backend.deleteUser(JSON.parse(String(options?.body))[0]);
+      if (name === "setPermissions") {
+        const [changes, version] = JSON.parse(String(options?.body));
+        backend.setPermissions(changes, version);
+      }
       return Response.json({ userId, db: backend.getDb() });
     } catch (error) {
       return Response.json({ error: (error as Error).message }, { status: 403 });
@@ -218,6 +223,27 @@ it("shows the admin overview and lets Super Admin edit a user's details", async 
   expect(backend.getDb().auditLogs.some((log) => log.action === "update" && log.entityId === developer.id)).toBe(true);
 });
 
+it("lets Super Admin delete an account with no history after confirming", async () => {
+  const db = backend.getDb();
+  db.users.push({ id: "UQA", name: "QA ชั่วคราว", email: "qa.tmp@parktalk.co", role: "developer", department: "", password: "x", active: true, createdAt: new Date().toISOString() });
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/admin/users");
+  render(<App />);
+
+  const remove = await screen.findByRole("button", { name: "ลบบัญชี QA ชั่วคราว" });
+  const developer = db.users.find((user) => user.id === "U4")!;
+  expect(screen.getByRole("button", { name: `ลบบัญชี ${developer.name}` })).toBeDisabled();
+  expect(screen.getByRole("button", { name: `ลบบัญชี ${db.users[0].name}` })).toBeDisabled();
+
+  fireEvent.click(remove);
+  const dialog = await screen.findByRole("alertdialog", { name: "ลบบัญชี QA ชั่วคราว?" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "ยืนยันลบบัญชี" }));
+
+  await waitFor(() => expect(screen.queryByText("QA ชั่วคราว")).not.toBeInTheDocument());
+  expect(backend.getDb().users.some((user) => user.id === "UQA")).toBe(false);
+  expect(backend.getDb().auditLogs[0]).toMatchObject({ action: "delete", entityId: "UQA" });
+});
+
 it.each(["sidebar", "mobile menu"])("goes from the admin area to the boards page from the %s", async (place) => {
   await login("admin@parktalk.co", DEMO_PASSWORD);
   window.history.replaceState(null, "", "/admin");
@@ -267,4 +293,35 @@ it("blocks admin routes and changes for a non-admin even with a legacy manageUse
     await expect(updateUser("U4", { name: "ชื่อที่แก้ไข" })).rejects.toThrow();
     await expect(updateSettings({ companyName: "New company" })).rejects.toThrow();
   });
+});
+
+it("saves system permissions only after a review, and refuses a stale save", async () => {
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/admin/permissions");
+  render(<App />);
+
+  const cell = await screen.findByRole("checkbox", { name: "Team Leader · ดูทุก Project" });
+  expect(screen.getByRole("checkbox", { name: "Project Manager · เป็นผู้ดูแลโครงการได้ (ล็อก)" })).toBeDisabled();
+  expect(screen.getByRole("checkbox", { name: "Super Admin · สร้าง Project (ล็อก)" })).toBeDisabled();
+  expect(screen.queryByRole("checkbox", { name: /สร้าง Board/ })).not.toBeInTheDocument();
+
+  fireEvent.click(cell);
+  expect(backend.getDb().settings.permissions.team_leader.viewAllProjects).toBe(false); // only in the draft
+  expect(screen.getByRole("status")).toHaveTextContent("ยังไม่บันทึก 1 รายการ");
+
+  fireEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+  const dialog = await screen.findByRole("alertdialog");
+  expect(within(dialog).getByText(/ผู้ใช้ 1 คนจะได้สิทธิ์นี้/)).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "ยืนยันบันทึก" }));
+  await waitFor(() => expect(backend.getDb().settings.permissions.team_leader.viewAllProjects).toBe(true));
+  expect(backend.getDb().auditLogs[0].detail).toBe("team_leader · viewAllProjects: ไม่อนุญาต → อนุญาต");
+  await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+
+  // Another admin saves meanwhile; this page's next save is refused and nothing is written.
+  fireEvent.click(screen.getByRole("checkbox", { name: "Developer · สร้าง Project" }));
+  backend.getDb().settings.permissions.project_manager.viewAllProjects = true;
+  fireEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "ยืนยันบันทึก" }));
+  expect(await screen.findByText(/มีผู้อื่นแก้สิทธิ์ไปก่อนแล้ว/)).toBeInTheDocument();
+  expect(backend.getDb().settings.permissions.developer.createProject).toBe(false);
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { can, moveDeniedReason, moveKind } from "@/lib/parktalk/permissions";
+import { can, deletedUserName, moveDeniedReason, moveKind, permissionsVersion, userDeleteBlocker } from "@/lib/parktalk/permissions";
 import { createSeed, DEMO_PASSWORD } from "./fixtures";
 import {
   assignTask,
@@ -346,6 +346,42 @@ describe("audit regressions", () => {
     expect(state.tasks.some((t) => t.reviewerId === "U4" || t.collaboratorIds.includes("U4"))).toBe(false);
   });
 
+  it("deletes only accounts with no history and records who was deleted", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    admin.createUser({ name: "QA Temp", email: "qa.temp@parktalk.co", role: "developer", department: "", password: "password1" });
+    const temp = state.users.find((u) => u.email === "qa.temp@parktalk.co")!;
+    expect(state.notifications.some((n) => n.userId === temp.id)).toBe(true);
+
+    expect(() => admin.deleteUser("U1")).toThrow("ตนเอง");
+    expect(() => admin.deleteUser("U4")).toThrow("ปิดบัญชีแทน");
+    expect(() => as(state, "U2").deleteUser(temp.id)).toThrow();
+
+    admin.deleteUser(temp.id);
+    expect(state.users.some((u) => u.id === temp.id)).toBe(false);
+    expect(state.notifications.some((n) => n.userId === temp.id)).toBe(false);
+    expect(state.emails.some((e) => e.toUserId === temp.id)).toBe(false);
+    expect(state.auditLogs[0]).toMatchObject({ userId: "U1", action: "delete", entity: "user", entityId: temp.id });
+    expect(state.auditLogs[0].detail).toContain("qa.temp@parktalk.co");
+    expect(state.auditLogs.some((l) => l.action === "create" && l.entityId === temp.id)).toBe(true);
+  });
+
+  it("deletes a self-registered account whose only log entries are about itself", () => {
+    const state = createSeed();
+    state.users.push({ id: "USR", name: "สมัครเอง", email: "self@parktalk.co", role: "developer", department: "", password: "x", active: true, createdAt: new Date().toISOString() });
+    state.auditLogs.unshift(
+      { id: "LS1", userId: "USR", action: "self_register", entity: "user", entityId: "USR", detail: "สมัครเอง", createdAt: new Date().toISOString() },
+      { id: "LS2", userId: "USR", action: "change_password", entity: "user", entityId: "USR", detail: "เปลี่ยนรหัส", createdAt: new Date().toISOString() },
+    );
+    as(state, "U1").deleteUser("USR");
+    expect(state.users.some((u) => u.id === "USR")).toBe(false);
+    expect(state.auditLogs.filter((l) => l.entityId === "USR").map((l) => l.userId)).toEqual(["U1", null, null]);
+    expect(deletedUserName(state.auditLogs, "USR")).toBe("สมัครเอง");
+
+    state.auditLogs.unshift({ id: "LS3", userId: "U5", action: "update", entity: "project", entityId: "P1", detail: "", createdAt: new Date().toISOString() });
+    expect(userDeleteBlocker(state, "U5")).not.toBeNull();
+  });
+
   it("renames and deletes custom lists without losing their cards", () => {
     const state = createSeed();
     const pm = as(state, "U2");
@@ -359,5 +395,189 @@ describe("audit regressions", () => {
     pm.deleteBoardList("P1", list.id);
     expect(task(state, "PT-1").listId).toBeUndefined();
     expect(state.projects[0].boards[0].lists!.map((l) => l.id)).toEqual([other.id]);
+  });
+});
+
+describe("permissions v2 — project roles, guards and the system matrix", () => {
+  const creds = { hash: (value: string) => value, verify: (value: string, hash: string) => value === hash };
+  const as = (state: ReturnType<typeof createSeed>, userId: string) => createActions(state, userId, creds);
+  const roleIn = (state: ReturnType<typeof createSeed>, projectId: string, userId: string) =>
+    state.projects.find((p) => p.id === projectId)!.members.find((m) => m.userId === userId)?.projectRole;
+
+  it("does not let 'สร้าง Project' stand in for project powers", () => {
+    const state = createSeed();
+    state.settings.permissions.team_leader.createProject = true;
+    // U3 is หัวหน้าทีม in P1: the account permission adds nothing inside the project.
+    expect(() => as(state, "U3").updateProject("P1", { name: "x" })).toThrow("ไม่มีสิทธิ์แก้ไขโครงการ");
+    expect(() => as(state, "U3").setMemberRole("P1", "U4", "leader")).toThrow("ผู้ดูแลโครงการ");
+    // ...and a Project Manager who is a plain member cannot edit either.
+    state.users.push({ id: "U7", name: "PM สอง", email: "pm2@parktalk.co", role: "project_manager", department: "", active: true, createdAt: "" });
+    state.projects[0].members.push({ userId: "U7", projectRole: "member" });
+    expect(() => as(state, "U7").updateProject("P1", { name: "x" })).toThrow();
+    as(state, "U2").updateProject("P1", { name: "ชื่อใหม่" });
+    expect(state.projects[0].name).toBe("ชื่อใหม่");
+  });
+
+  it("lets a leader invite and remove members only — never appoint or remove leaders and managers", () => {
+    const state = createSeed();
+    const lead = as(state, "U3");
+    lead.removeMember("P1", "U6");
+    lead.addMember("P1", "U6", "member");
+    expect(roleIn(state, "P1", "U6")).toBe("member");
+    expect(() => lead.addMember("P1", "U1", "member")).toThrow("Super Admin");
+    expect(() => lead.setMemberRole("P1", "U6", "leader")).toThrow("ผู้ดูแลโครงการ");
+    expect(() => lead.removeMember("P1", "U2")).toThrow(); // owner
+    state.projects[0].members.push({ userId: "U7", projectRole: "leader" });
+    state.users.push({ id: "U7", name: "Lead สอง", email: "lead2@parktalk.co", role: "team_leader", department: "", active: true, createdAt: "" });
+    expect(() => lead.removeMember("P1", "U7")).toThrow("ผู้ดูแลโครงการ");
+    expect(() => lead.setMemberRole("P1", "U3", "member")).toThrow();
+  });
+
+  it("keeps the owner a manager and every project with an active manager", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    expect(() => admin.setMemberRole("P1", "U2", "member")).toThrow("เจ้าของโครงการ");
+    expect(() => admin.removeMember("P1", "U2")).toThrow("เจ้าของ");
+    // With the owner still a manager, a second manager may step down.
+    state.users.push({ id: "U7", name: "PM สอง", email: "pm2@parktalk.co", role: "project_manager", department: "", active: true, createdAt: "" });
+    admin.addMember("P1", "U7", "manager");
+    admin.setMemberRole("P1", "U7", "leader");
+    // A project owned by Super Admin: its only active manager cannot step down or leave.
+    state.projects[1].ownerId = "U1";
+    expect(() => admin.setMemberRole("P2", "U2", "member")).toThrow("อย่างน้อย 1 คน");
+    expect(() => admin.removeMember("P2", "U2")).toThrow("อย่างน้อย 1 คน");
+  });
+
+  it("caps project roles by the account's 'เป็นผู้ดูแลโครงการได้'", () => {
+    const state = createSeed();
+    const pm = as(state, "U2");
+    expect(() => pm.setMemberRole("P1", "U4", "manager")).toThrow("Developer");
+    expect(() => pm.setMemberRole("P1", "U3", "manager")).toThrow("Team Leader");
+    pm.setMemberRole("P1", "U4", "leader");
+    as(state, "U1").setPermissions([{ role: "team_leader", action: "leadProjects", value: true }], permissionsVersion(state.settings.permissions));
+    pm.setMemberRole("P1", "U3", "manager");
+    expect(roleIn(state, "P1", "U3")).toBe("manager");
+  });
+
+  it("only the owner or Super Admin transfers and deletes a project", () => {
+    const state = createSeed();
+    state.users.push({ id: "U7", name: "PM สอง", email: "pm2@parktalk.co", role: "project_manager", department: "", active: true, createdAt: "" });
+    state.projects[0].members.push({ userId: "U7", projectRole: "manager" });
+    expect(() => as(state, "U7").updateProject("P1", { ownerId: "U7" })).toThrow("โอนความเป็นเจ้าของ");
+    expect(() => as(state, "U7").deleteProject("P1")).toThrow();
+    as(state, "U7").updateProject("P1", { description: "แก้ได้" });
+    as(state, "U2").updateProject("P1", { ownerId: "U7" });
+    expect(state.projects[0].ownerId).toBe("U7");
+  });
+
+  it("splits boards: leaders create, only managers delete", () => {
+    const state = createSeed();
+    as(state, "U3").createBoard("P1", "บอร์ดใหม่");
+    const qa = state.projects[0].boards.at(-1)!;
+    expect(qa.name).toBe("บอร์ดใหม่");
+    expect(Object.keys(qa.permissions!.developer).sort()).toEqual(["assignTask", "changeDueDate", "createTask", "editOthersTask", "reviewClose", "selfAssign", "updateOwnTask"]);
+    expect(() => as(state, "U3").deleteBoard("P1", qa.id)).toThrow("ผู้ดูแลโครงการ");
+    expect(() => as(state, "U4").createBoard("P1", "x")).toThrow();
+    as(state, "U2").deleteBoard("P1", qa.id);
+  });
+
+  it("denies a board action the board has never stored unless it predates explicit storage", () => {
+    const state = createSeed();
+    const board = state.projects[0].boards[0];
+    board.permissions = { developer: {} } as never;
+    expect(can(state, state.users[3], "createTask", state.projects[0], board.id)).toBe(true); // legacy action → default
+    board.permissions = { developer: { createTask: false } } as never;
+    expect(can(state, state.users[3], "createTask", state.projects[0], board.id)).toBe(false);
+  });
+
+  it("treats 'ดูทุก Project' as read-only", () => {
+    const state = createSeed();
+    state.settings.permissions.team_leader.viewAllProjects = true;
+    const pt = state.tasks.find((t) => t.projectId === "P2")!;
+    expect(() => as(state, "U3").addComment(pt.id, "แอบคอมเมนต์")).toThrow("สมาชิก");
+    expect(() => as(state, "U3").updateTask(pt.id, { title: "x" })).toThrow();
+    expect(() => as(state, "U3").moveTask(pt.id, "todo")).toThrow();
+  });
+
+  it("closes an account only after its projects have someone else in charge", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    expect(() => admin.setUserActive("U2", false)).toThrow("เจ้าของโครงการ");
+    admin.setUserActive("U4", false);
+    expect(state.users.find((u) => u.id === "U4")!.active).toBe(false);
+  });
+
+  it("works out what an account role change does to project roles", () => {
+    const state = createSeed();
+    state.users.push({ id: "U7", name: "PM สอง", email: "pm2@parktalk.co", role: "project_manager", department: "", active: true, createdAt: "" });
+    state.projects[0].members.push({ userId: "U7", projectRole: "manager" });
+    state.projects[1].members.push({ userId: "U7", projectRole: "member" });
+    const admin = as(state, "U1");
+
+    expect(() => admin.updateUser("U2", { role: "developer" })).toThrow("โอนความเป็นเจ้าของ");
+    admin.updateUser("U7", { role: "developer" });
+    expect(roleIn(state, "P1", "U7")).toBe("leader");
+    expect(state.auditLogs[1]).toMatchObject({ action: "member_role", entityId: "P1" });
+    expect(state.notifications.some((n) => n.userId === "U2" && n.title.includes(state.projects[0].name))).toBe(true);
+
+    admin.updateUser("U7", { role: "super_admin" });
+    expect(state.projects.some((p) => p.members.some((m) => m.userId === "U7"))).toBe(false);
+  });
+
+  it("creates the creator's seat no higher than their account allows", () => {
+    const state = createSeed();
+    state.settings.permissions.team_leader.createProject = true;
+    const created = as(state, "U3").createProject({ name: "ทีม Lead", key: "TLD", description: "", ownerId: "U2" });
+    expect(created.members).toEqual([{ userId: "U2", projectRole: "manager" }, { userId: "U3", projectRole: "leader" }]);
+  });
+
+  it("saves the system matrix in one versioned batch with old → new in the Audit Log", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    const before = permissionsVersion(state.settings.permissions);
+    admin.setPermissions([
+      { role: "team_leader", action: "viewAllProjects", value: true },
+      { role: "project_manager", action: "viewAuditLog", value: true },
+      { role: "developer", action: "createProject", value: false }, // unchanged — not logged
+    ], before);
+    expect(state.settings.permissions.team_leader.viewAllProjects).toBe(true);
+    expect(state.auditLogs[0]).toMatchObject({ action: "permission", entityId: "permissions" });
+    expect(state.auditLogs[0].detail.split("\n")).toEqual([
+      "team_leader · viewAllProjects: ไม่อนุญาต → อนุญาต",
+      "project_manager · viewAuditLog: ไม่อนุญาต → อนุญาต",
+    ]);
+    // Someone saved in between: the stale page is refused and nothing changes.
+    expect(() => admin.setPermissions([{ role: "developer", action: "viewAllProjects", value: true }], before)).toThrow("ผู้อื่นแก้สิทธิ์");
+    expect(state.settings.permissions.developer.viewAllProjects).toBe(false);
+  });
+
+  it("refuses locked cells, retired actions and non-admins", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    const version = permissionsVersion(state.settings.permissions);
+    expect(() => admin.setPermissions([{ role: "project_manager", action: "leadProjects", value: false }], version)).toThrow("ล็อก");
+    expect(() => admin.setPermissions([{ role: "developer", action: "viewAuditLog", value: true }], version)).toThrow("ล็อก");
+    expect(() => admin.setPermissions([{ role: "developer", action: "createTask", value: false }], version)).toThrow("บอร์ด");
+    expect(() => as(state, "U2").setPermissions([{ role: "developer", action: "createProject", value: true }], version)).toThrow();
+    expect(can(state, state.users[1], "leadProjects")).toBe(true);
+    state.settings.permissions.developer.viewAuditLog = true; // a tampered row still cannot unlock it
+    expect(can(state, state.users[3], "viewAuditLog")).toBe(false);
+  });
+
+  it("keeps the last Super Admin: nobody changes, closes or deletes their own account", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    expect(() => admin.updateUser("U1", { role: "developer" })).toThrow();
+    expect(() => admin.setUserActive("U1", false)).toThrow();
+    expect(() => admin.deleteUser("U1")).toThrow();
+  });
+
+  it("applies a permission change on the very next command", () => {
+    const state = createSeed();
+    const lead = as(state, "U3");
+    const version = permissionsVersion(state.settings.permissions);
+    expect(() => lead.createProject({ name: "x", key: "XX", description: "", ownerId: "U2" })).toThrow();
+    as(state, "U1").setPermissions([{ role: "team_leader", action: "createProject", value: true }], version);
+    expect(lead.createProject({ name: "x", key: "XX", description: "", ownerId: "U2" }).key).toBe("XX");
   });
 });

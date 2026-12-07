@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { raw, Router, type Response } from "express";
 import { createActions, runDeadlineCheckOn } from "../../../src/lib/parktalk/domain.js";
 import { IMAGE_ATTACHMENT_EXTENSION, MAX_ATTACHMENT_BYTES } from "../../../src/lib/parktalk/constants.js";
-import { can, PermissionError, visibleProjects } from "../../../src/lib/parktalk/permissions.js";
+import { assignableProjectRoles, can, PermissionError, visibleProjects } from "../../../src/lib/parktalk/permissions.js";
 import type { Database } from "../../../src/lib/parktalk/types.js";
 import { prisma } from "../lib/prisma.js";
 import { loadDatabase, writeChanges } from "../lib/workspace-db.js";
@@ -23,8 +23,9 @@ function view(db: Database, userId: string) {
   const projectIds = new Set(projects.map((project) => project.id));
   const admin = can(db, user, "manageUsers");
   const tasks = db.tasks.filter((task) => projectIds.has(task.projectId));
+  const taskIds = new Set(tasks.map((task) => task.id));
   const canManageRoster = admin || can(db, user, "createProject") ||
-    projects.some((project) => can(db, user, "inviteMember", project));
+    projects.some((project) => assignableProjectRoles(user, project).length > 0);
   const visibleUsers = new Set<string | null>([userId]);
   for (const project of projects) {
     visibleUsers.add(project.ownerId);
@@ -50,7 +51,11 @@ function view(db: Database, userId: string) {
       })),
       notifications: db.notifications.filter((notice) => notice.userId === userId),
       emails: admin ? db.emails : db.emails.filter((message) => message.toUserId === userId),
-      auditLogs: admin ? db.auditLogs : [],
+      // "ดูประวัติการเปลี่ยนแปลง" covers the projects and tasks this user can see — never accounts or settings.
+      auditLogs: admin ? db.auditLogs : can(db, user, "viewAuditLog")
+        ? db.auditLogs.filter((log) => (log.entity === "project" && projectIds.has(log.entityId)) ||
+          (log.entity === "task" && taskIds.has(log.entityId)))
+        : [],
       counters: {},
       sentKeys: [],
     },

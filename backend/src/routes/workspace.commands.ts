@@ -13,7 +13,7 @@ const status = z.enum(["open", "todo", "in_progress", "review", "testing", "depl
 const role = z.enum(["super_admin", "project_manager", "team_leader", "developer"]);
 const projectRole = z.enum(["manager", "leader", "member"]);
 const boardAction = z.enum(["createTask", "editOthersTask", "assignTask", "selfAssign", "updateOwnTask", "changeDueDate", "reviewClose"]);
-const systemAction = z.enum(["createProject", "createBoard", "inviteMember", "viewAllProjects"]);
+const systemAction = z.enum(["createProject", "viewAllProjects", "viewAuditLog", "leadProjects"]);
 const password = z.string().min(8).refine((value) => Buffer.byteLength(value) <= 72, "รหัสผ่านยาวเกิน 72 ไบต์");
 const enabled = z.boolean();
 const collaboratorIds = z.array(id).max(200).transform((ids) => [...new Set(ids)]);
@@ -73,6 +73,7 @@ export const commands = {
   changePassword: z.tuple([z.string().max(1024), password]),
   updateUser: z.tuple([id, z.object({ name, role, department: z.string().max(100) }).partial()]),
   setUserActive: z.tuple([id, enabled]),
+  deleteUser: z.tuple([id]),
   resetPassword: z.tuple([id, password]),
   updateSettings: z.tuple([z.object({
     companyName: name, emailDomain: z.string().trim().toLowerCase().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/).max(100),
@@ -82,6 +83,7 @@ export const commands = {
     workStart: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), workEnd: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   }).partial()]),
   setPermission: z.tuple([role, systemAction, enabled]),
+  setPermissions: z.tuple([z.array(z.object({ role, action: systemAction, value: enabled })).min(1).max(100), z.string().max(100)]),
   setBoardPermission: z.tuple([id, id, role, boardAction, enabled]),
   markRead: z.tuple([id]),
   markAllRead: z.tuple([id]),

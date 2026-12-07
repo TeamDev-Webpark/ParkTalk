@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { DEFAULT_PERMISSIONS } from "../../../src/lib/parktalk/constants.js";
+import { ACTIONS, DEFAULT_PERMISSIONS } from "../../../src/lib/parktalk/constants.js";
 import type { Database, Role } from "../../../src/lib/parktalk/types.js";
 
 type Row = Record<string, unknown>;
@@ -102,9 +102,10 @@ export async function loadDatabase(tx: Prisma.TransactionClient): Promise<Databa
   const { id: _id, ...settings } = rows.system_settings[0] ?? {};
   if (!settings.companyName) throw new Error("System settings row missing. Apply database/schema.sql.");
   const permissions = settings.permissions as Database["settings"]["permissions"] | null;
+  // Only known actions are kept, so keys retired from the matrix (createBoard, inviteMember) stop travelling with it.
   settings.permissions = Object.fromEntries(
     (Object.keys(DEFAULT_PERMISSIONS) as Role[]).map((role) =>
-      [role, { ...DEFAULT_PERMISSIONS[role], ...permissions?.[role] }],
+      [role, Object.fromEntries(ACTIONS.map((action) => [action, permissions?.[role]?.[action] ?? DEFAULT_PERMISSIONS[role][action]]))],
     ),
   );
 

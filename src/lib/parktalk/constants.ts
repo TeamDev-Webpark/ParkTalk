@@ -1,4 +1,4 @@
-import type { Action, Priority, Role, TaskStatus, TimeStatus, Recurrence } from "./types.js";
+import type { Action, BoardAction, Priority, ProjectAction, ProjectRole, Role, SystemAction, TaskStatus, TimeStatus, Recurrence } from "./types.js";
 
 export const ROLE_LABEL: Record<Role, string> = {
   super_admin: "Super Admin",
@@ -9,6 +9,46 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const ROLES: Role[] = ["super_admin", "project_manager", "team_leader", "developer"];
 export const CONFIGURABLE_ROLES = ROLES.filter((role) => role !== "super_admin");
+
+/** Project roles are named in Thai so they are not mistaken for the account roles above. */
+export const PROJECT_ROLE_LABEL: Record<ProjectRole, string> = {
+  manager: "ผู้ดูแลโครงการ",
+  leader: "หัวหน้าทีม",
+  member: "สมาชิก",
+};
+export const PROJECT_ROLES: ProjectRole[] = ["manager", "leader", "member"];
+
+export const SYSTEM_ACTIONS: SystemAction[] = ["createProject", "viewAllProjects", "viewAuditLog", "leadProjects"];
+
+export const SYSTEM_ACTION_HINT: Record<SystemAction, string> = {
+  createProject: "เปิดโครงการใหม่ได้ และเป็นผู้ดูแลของโครงการที่ตัวเองสร้าง",
+  viewAllProjects: "เห็นโครงการที่ไม่ได้เป็นสมาชิกแบบอ่านอย่างเดียว — คอมเมนต์ ย้ายการ์ด หรือแก้ไขไม่ได้",
+  viewAuditLog: "ดูประวัติการเปลี่ยนแปลงของโครงการและงานที่ตัวเองมองเห็น",
+  leadProjects: "ถูกแต่งตั้งเป็นผู้ดูแลโครงการได้ (บทบาทในโครงการตั้งที่หน้าโครงการ)",
+};
+
+/**
+ * Cells of the system matrix that cannot be changed, with the reason shown in
+ * the page. Super Admin holds every permission and is not listed here.
+ */
+export const LOCKED_SYSTEM_PERMISSIONS: Partial<Record<Role, Partial<Record<SystemAction, { value: boolean; reason: string }>>>> = {
+  project_manager: {
+    leadProjects: { value: true, reason: "Project Manager เป็นเจ้าของโครงการได้ จึงต้องเป็นผู้ดูแลโครงการได้เสมอ" },
+  },
+  team_leader: {
+    viewAuditLog: { value: false, reason: "สงวนไว้สำหรับ Project Manager ขึ้นไป" },
+  },
+  developer: {
+    viewAuditLog: { value: false, reason: "สงวนไว้สำหรับ Project Manager ขึ้นไป" },
+  },
+};
+
+/** What each project role may do inside its project (Super Admin may do all of it). */
+export const PROJECT_ROLE_ACTIONS: Record<ProjectRole, readonly ProjectAction[]> = {
+  manager: ["editProject", "createBoard", "deleteBoard", "configureBoards", "manageMembers"],
+  leader: ["createBoard", "manageMembers"],
+  member: [],
+};
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
   open: "Open",
@@ -117,8 +157,6 @@ export const RECURRENCE_LABEL: Record<Recurrence, string> = {
 export const ACTION_LABEL: Record<Action, string> = {
   manageUsers: "จัดการบัญชีบริษัท",
   createProject: "สร้าง Project",
-  createBoard: "สร้าง Board",
-  inviteMember: "เชิญสมาชิก",
   createTask: "สร้าง Task",
   editOthersTask: "แก้งานผู้อื่น",
   assignTask: "มอบหมาย/โยกย้าย",
@@ -127,6 +165,8 @@ export const ACTION_LABEL: Record<Action, string> = {
   changeDueDate: "เปลี่ยน Due Date",
   reviewClose: "ตรวจรับและปิดงาน",
   viewAllProjects: "ดูทุก Project",
+  viewAuditLog: "ดูประวัติการเปลี่ยนแปลง",
+  leadProjects: "เป็นผู้ดูแลโครงการได้",
 };
 
 export const ACTIONS: Action[] = Object.keys(ACTION_LABEL) as Action[];
@@ -137,8 +177,6 @@ export const DEFAULT_PERMISSIONS: Record<Role, Record<Action, boolean>> = {
   project_manager: {
     manageUsers: false,
     createProject: true,
-    createBoard: true,
-    inviteMember: true,
     createTask: true,
     editOthersTask: true,
     assignTask: true,
@@ -147,12 +185,12 @@ export const DEFAULT_PERMISSIONS: Record<Role, Record<Action, boolean>> = {
     changeDueDate: true,
     reviewClose: true,
     viewAllProjects: false,
+    viewAuditLog: false,
+    leadProjects: true,
   },
   team_leader: {
     manageUsers: false,
     createProject: false,
-    createBoard: true,
-    inviteMember: true,
     createTask: true,
     editOthersTask: true,
     assignTask: true,
@@ -161,12 +199,12 @@ export const DEFAULT_PERMISSIONS: Record<Role, Record<Action, boolean>> = {
     changeDueDate: true,
     reviewClose: true,
     viewAllProjects: false,
+    viewAuditLog: false,
+    leadProjects: false,
   },
   developer: {
     manageUsers: false,
     createProject: false,
-    createBoard: false,
-    inviteMember: false,
     createTask: true,
     editOthersTask: false,
     assignTask: false,
@@ -175,9 +213,20 @@ export const DEFAULT_PERMISSIONS: Record<Role, Record<Action, boolean>> = {
     changeDueDate: false,
     reviewClose: false,
     viewAllProjects: false,
+    viewAuditLog: false,
+    leadProjects: false,
   },
 };
 
-/** Actions that can never be removed from Super Admin (prevents lock-out). */
+/**
+ * Board actions that existed before boards stored every action explicitly. A
+ * board missing one of these falls back to DEFAULT_PERMISSIONS; any action added
+ * later is denied until the board's manager turns it on, so a new permission
+ * never switches itself on across existing boards.
+ */
+export const LEGACY_BOARD_ACTIONS: readonly BoardAction[] = [
+  "createTask", "editOthersTask", "assignTask", "selfAssign", "updateOwnTask", "changeDueDate", "reviewClose",
+];
+
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const IMAGE_ATTACHMENT_EXTENSION = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { KeyRound, Pencil, Search, UserPlus } from "lucide-react";
+import { KeyRound, Pencil, Search, Trash2, UserPlus } from "lucide-react";
 import { AdminPage } from "@/components/parktalk/AdminPage";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ReasonDialog } from "@/components/parktalk/ReasonDialog";
 import { UserAvatar } from "@/components/parktalk/UserAvatar";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,8 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ROLES, ROLE_LABEL } from "@/lib/parktalk/constants";
 import { run } from "@/lib/parktalk/run";
-import { createUser, resetPassword, setUserActive, updateUser, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { accountRoleChangeImpact, deactivateBlocker, userDeleteBlocker } from "@/lib/parktalk/permissions";
+import { createUser, deleteUser, resetPassword, setUserActive, updateUser, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { fmtDate } from "@/lib/parktalk/time";
 import type { Role, User } from "@/lib/parktalk/types";
 
@@ -24,7 +26,17 @@ export default function AdminUsers() {
   const [createOpen, setCreateOpen] = useState(false);
   const [resetFor, setResetFor] = useState<string | null>(null);
   const [editFor, setEditFor] = useState<string | null>(null);
+  const [deleteFor, setDeleteFor] = useState<string | null>(null);
+  const [roleChange, setRoleChange] = useState<{ user: User; role: Role } | null>(null);
+  const roleImpact = roleChange ? accountRoleChangeImpact(db, roleChange.user.id, roleChange.role) : null;
+  // A role change that touches project roles (or cannot happen) is confirmed first; anything else applies at once.
+  const changeRole = (user: User, role: Role) => {
+    const impact = accountRoleChangeImpact(db, user.id, role);
+    if (impact.blockers.length || impact.demoted.length || impact.leaves.length) setRoleChange({ user, role });
+    else void run(() => updateUser(user.id, { role }), `เปลี่ยน Role ของ ${user.name} แล้ว`);
+  };
   const editUser = db.users.find((user) => user.id === editFor);
+  const deleteTarget = db.users.find((user) => user.id === deleteFor);
   const pendingUsers = useMemo(() => {
     const registered = new Set<string>();
     const activated = new Set<string>();
@@ -71,6 +83,8 @@ export default function AdminUsers() {
           <TableBody>
             {users.map((u) => {
               const self = u.id === me?.id;
+              const deleteBlocked = self ? "ไม่สามารถลบบัญชีของตนเองได้" : userDeleteBlocker(db, u.id);
+              const closeBlocked = u.active && !self ? deactivateBlocker(db, u.id) : null;
               return (
                 <TableRow key={u.id} className={u.active ? "" : "opacity-60"}>
                   <TableCell>
@@ -85,7 +99,7 @@ export default function AdminUsers() {
                   </TableCell>
                   <TableCell>{u.department || "—"}</TableCell>
                   <TableCell>
-                    <Select value={u.role} disabled={self} onValueChange={(v) => run(() => updateUser(u.id, { role: v as Role }), `เปลี่ยน Role ของ ${u.name} แล้ว`)}>
+                    <Select value={u.role} disabled={self} onValueChange={(v) => changeRole(u, v as Role)}>
                       <SelectTrigger className="h-8 w-40 text-xs" title={self ? "ไม่สามารถปรับ Role ของตนเองได้" : undefined}><SelectValue /></SelectTrigger>
                       <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r}>{ROLE_LABEL[r]}</SelectItem>)}</SelectContent>
                     </Select>
@@ -93,14 +107,17 @@ export default function AdminUsers() {
                   <TableCell className="text-sm">{db.projects.filter((p) => p.members.some((m) => m.userId === u.id)).length}</TableCell>
                   <TableCell className="text-sm">{fmtDate(u.createdAt)}</TableCell>
                   <TableCell>
-                    <label className="flex items-center gap-2 text-sm">
-                      <Switch checked={u.active} disabled={self} onCheckedChange={(v) => run(() => setUserActive(u.id, v), v ? "เปิดบัญชีแล้ว" : "ปิดบัญชีแล้ว")} aria-label={`สถานะบัญชี ${u.name}`} />
+                    <label className="flex items-center gap-2 text-sm" title={closeBlocked ? `ปิดบัญชีไม่ได้: ${closeBlocked}` : undefined}>
+                      <Switch checked={u.active} disabled={self || !!closeBlocked} onCheckedChange={(v) => run(() => setUserActive(u.id, v), v ? "เปิดบัญชีแล้ว" : "ปิดบัญชีแล้ว")} aria-label={`สถานะบัญชี ${u.name}`} />
                       {u.active ? "ใช้งาน" : "ปิดแล้ว"}
                     </label>
                   </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" variant="ghost" onClick={() => setEditFor(u.id)} aria-label={`แก้ไขข้อมูล ${u.name}`}><Pencil className="h-4 w-4" /> แก้ไข</Button>
                     <Button size="sm" variant="ghost" onClick={() => setResetFor(u.id)}><KeyRound className="h-4 w-4" /> ตั้งใหม่</Button>
+                    <span className="inline-block" title={deleteBlocked ? `ลบไม่ได้: ${deleteBlocked} — ใช้สวิตช์ปิดบัญชีแทน` : undefined}>
+                      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={!!deleteBlocked} onClick={() => setDeleteFor(u.id)} aria-label={`ลบบัญชี ${u.name}`}><Trash2 className="h-4 w-4" /> ลบ</Button>
+                    </span>
                   </TableCell>
                 </TableRow>
               );
@@ -110,6 +127,55 @@ export default function AdminUsers() {
       </Card>
       <CreateUserDialog open={createOpen} onOpenChange={setCreateOpen} />
       {editUser && <EditUserDialog key={editUser.id} user={editUser} onClose={() => setEditFor(null)} />}
+      {roleChange && roleImpact && (
+        <AlertDialog open onOpenChange={(open) => !open && setRoleChange(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>เปลี่ยน Role ของ {roleChange.user.name} เป็น {ROLE_LABEL[roleChange.role]}?</AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="space-y-2 text-sm text-muted-foreground">
+                  {roleImpact.blockers.length > 0 ? (
+                    <>
+                      <p>ยังเปลี่ยนไม่ได้ ต้องแก้เรื่องต่อไปนี้ก่อน:</p>
+                      <ul className="list-disc pl-5">{roleImpact.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+                    </>
+                  ) : roleImpact.leaves.length > 0 ? (
+                    <p>Super Admin เข้าถึงทุกโครงการอยู่แล้ว จึงจะถูกนำออกจากรายชื่อสมาชิก {roleImpact.leaves.length} โครงการ: {roleImpact.leaves.map((p) => p.name).join(", ")}</p>
+                  ) : (
+                    <p>Role ใหม่เป็นผู้ดูแลโครงการไม่ได้ จึงจะเปลี่ยนเป็นหัวหน้าทีมใน {roleImpact.demoted.length} โครงการ: {roleImpact.demoted.map((p) => p.name).join(", ")} — ผู้ดูแลของโครงการเหล่านั้นจะได้รับแจ้ง</p>
+                  )}
+                </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+              {roleImpact.blockers.length === 0 && (
+                <Button onClick={async () => {
+                  if (await run(() => updateUser(roleChange.user.id, { role: roleChange.role }), `เปลี่ยน Role ของ ${roleChange.user.name} แล้ว`)) setRoleChange(null);
+                }}>ยืนยันเปลี่ยน Role</Button>
+              )}
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+      {deleteTarget && (
+        <AlertDialog open onOpenChange={(open) => !open && setDeleteFor(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>ลบบัญชี {deleteTarget.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                บัญชี {deleteTarget.email} จะถูกลบถาวรและกู้คืนไม่ได้ Audit Log จะบันทึกว่าคุณเป็นผู้ลบ พร้อมชื่อและอีเมลของบัญชีนี้
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+              <Button variant="destructive" onClick={async () => {
+                if (await run(() => deleteUser(deleteTarget.id), `ลบบัญชี ${deleteTarget.email} แล้ว`)) setDeleteFor(null);
+              }}>ยืนยันลบบัญชี</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       <ReasonDialog
         open={!!resetFor}
         onOpenChange={(o) => !o && setResetFor(null)}

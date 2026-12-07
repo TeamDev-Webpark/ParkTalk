@@ -61,7 +61,7 @@ import {
   STATUS_TH,
   TIME_STATUS_LABEL,
 } from "@/lib/parktalk/constants";
-import { can, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, canInProject, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import { claimTask, createBoard, createBoardList, createTask, deleteBoardList, moveTask, moveTaskToList, renameBoardList, reorderList, setListColor, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { canEditTask } from "@/lib/parktalk/permissions";
@@ -320,7 +320,7 @@ export default function ProjectBoard() {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {can(db, me, "createBoard", project) && <DropdownMenuItem onSelect={() => setNewBoardOpen(true)}>สร้างบอร์ดย่อย</DropdownMenuItem>}
+                  {canInProject(me, project, "createBoard") && <DropdownMenuItem onSelect={() => setNewBoardOpen(true)}>สร้างบอร์ดย่อย</DropdownMenuItem>}
                   {canConfigure && <DropdownMenuItem onSelect={() => setPermissionsOpen(true)}>ตั้งค่าสิทธิ์บอร์ด</DropdownMenuItem>}
                   <DropdownMenuItem onSelect={() => navigate(`/dashboard?project=${project.id}`)}>สรุปโครงการ</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setAutomationOpen(true)}><Zap className="mr-2 h-4 w-4" /> อัตโนมัติ</DropdownMenuItem>
