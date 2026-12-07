@@ -14,6 +14,8 @@
     "build:backend": "npm run build --prefix backend",
     "lint": "eslint .",
     "preview": "vite preview",
+    "demo": "vite build && vite preview",
+    "demo:tunnel": "cloudflared tunnel --url http://localhost:4173",
     "test": "vitest run",
     "test:watch": "vitest"
   },

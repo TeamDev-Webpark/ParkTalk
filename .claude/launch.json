@@ -6,6 +6,12 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["vite", "--mode", "preview-http", "--port", "5173", "--strictPort"],
       "port": 5173
+    },
+    {
+      "name": "parktalk-demo",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview"],
+      "port": 4173
     }
   ]
 }

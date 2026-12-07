@@ -19,6 +19,13 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
+  // Demo: `npm run demo` serves the production build here, `npm run demo:tunnel`
+  // exposes it over HTTPS via Cloudflare. /api is proxied like the dev server.
+  preview: {
+    port: 4173,
+    strictPort: true,
+    allowedHosts: [".trycloudflare.com"],
+  },
   plugins: [
     react(),
     mode === "development" && basicSsl(),
