@@ -15,7 +15,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "demo": "vite build && vite preview",
-    "demo:tunnel": "cloudflared tunnel --url http://localhost:4173",
+    "demo:tunnel": "node scripts/demo-tunnel.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },
