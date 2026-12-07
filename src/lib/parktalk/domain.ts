@@ -71,6 +71,48 @@ function validateParticipants(db: Database, project: Project, ids: (string | nul
   }
 }
 
+/** A task may not be due before it starts. */
+function ensureTaskDates(startDate: string | null | undefined, dueDate: string) {
+  if (startDate && Date.parse(startDate) > Date.parse(dueDate)) throw new Error("วันเริ่มงานต้องไม่หลังกำหนดส่ง");
+}
+
+/** Project owners are active Project Managers or Super Admins, as in the create-project form. */
+function ensureProjectOwner(d: Database, ownerId: string) {
+  const owner = d.users.find((u) => u.id === ownerId && u.active);
+  if (!owner || (owner.role !== "project_manager" && owner.role !== "super_admin")) {
+    throw new Error("เจ้าของโครงการต้องเป็น Project Manager หรือ Super Admin ที่ใช้งานอยู่");
+  }
+}
+
+/** The assignee may not also be the reviewer — nobody signs off their own work. */
+function ensureNotSelfReview(assigneeId: string | null | undefined, reviewerId: string | null | undefined) {
+  if (assigneeId && assigneeId === reviewerId) throw new Error("ผู้ตรวจรับต้องไม่ใช่คนเดียวกับผู้รับผิดชอบ");
+}
+
+/**
+ * Users whose "@Full Name" appears in `body` as a whole mention. Longer names are
+ * matched first and claim their text, so "@Ann Lee" does not also mention "Ann",
+ * and "@Anna" does not mention "Ann".
+ */
+export function mentionedUsers<U extends { id: string; name: string }>(body: string, users: readonly U[]): U[] {
+  const claimed: [number, number][] = [];
+  const found: U[] = [];
+  for (const user of [...users].sort((a, b) => b.name.length - a.name.length)) {
+    const tag = `@${user.name}`;
+    if (!user.name.trim()) continue;
+    for (let at = body.indexOf(tag); at !== -1; at = body.indexOf(tag, at + 1)) {
+      const end = at + tag.length;
+      // Same boundaries as the comment highlighter: not inside a word or an e-mail address.
+      if (at > 0 && /[\p{L}\p{N}_@]/u.test(body[at - 1])) continue;
+      if (/^[\p{L}\p{M}\p{N}_]/u.test(body.slice(end, end + 1))) continue;
+      if (claimed.some(([start, stop]) => at < stop && end > start)) continue;
+      claimed.push([at, end]);
+      if (!found.includes(user)) found.push(user);
+    }
+  }
+  return found;
+}
+
 function nameOf(d: Database, userId: string | null) {
   if (!userId) return "ไม่มี";
   return d.users.find((u) => u.id === userId)?.name ?? userId;
@@ -238,8 +280,10 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       requirePerm(d, user, "createTask", project, input.boardId);
       if (!input.title.trim()) throw new Error("กรุณาระบุชื่องาน");
       if (!input.dueDate) throw new Error("กรุณาระบุ Due Date");
+      ensureTaskDates(input.startDate, input.dueDate);
       if (input.assigneeId && input.assigneeId !== user.id) requirePerm(d, user, "assignTask", project, input.boardId);
       validateParticipants(d, project, [input.assigneeId, input.reviewerId, ...(input.collaboratorIds ?? [])]);
+      ensureNotSelfReview(input.assigneeId, input.reviewerId);
       const status = input.status ?? (input.assigneeId ? "todo" : "open");
       if (!CREATABLE_STATUSES.includes(status)) throw new Error(`สร้างการ์ดใหม่ใน ${STATUS_LABEL[status]} ไม่ได้ — งานต้องผ่าน Review ก่อน`);
 
@@ -305,6 +349,8 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
         throw new PermissionError("เปลี่ยนผู้ตรวจรับ/ผู้ร่วมงานได้เฉพาะผู้มีสิทธิ์มอบหมายงาน");
       }
       validateParticipants(d, project, [patch.reviewerId, ...(patch.collaboratorIds ?? [])]);
+      if ("reviewerId" in patch) ensureNotSelfReview(task.assigneeId, patch.reviewerId);
+      if ("startDate" in patch) ensureTaskDates(patch.startDate, task.dueDate);
       const changes: string[] = [];
       (Object.keys(patch) as (keyof TaskPatch)[]).forEach((k) => {
         if (JSON.stringify(task[k]) !== JSON.stringify(patch[k])) changes.push(k);
@@ -346,9 +392,12 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const task = findTask(d, id);
       const project = findProject(d, task.projectId);
       requirePerm(d, user, "assignTask", project, task.boardId);
-      if (assigneeId && !isMember(project, assigneeId)) throw new Error("ผู้รับงานต้องเป็นสมาชิกของโครงการ");
       const previous = task.assigneeId;
       if (previous === assigneeId) return;
+      if (assigneeId && (!isMember(project, assigneeId) || !d.users.some((entry) => entry.id === assigneeId && entry.active))) {
+        throw new Error("ผู้รับงานต้องเป็นสมาชิกที่ใช้งานอยู่ในโครงการ");
+      }
+      ensureNotSelfReview(assigneeId, task.reviewerId);
       if (previous && !reason.trim()) throw new Error("กรุณาระบุเหตุผลในการโยกย้ายงาน");
       task.assigneeId = assigneeId;
       task.openForClaim = false;
@@ -380,6 +429,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       requirePerm(d, user, "selfAssign", project, task.boardId);
       if (task.assigneeId) throw new Error("งานนี้มีผู้รับผิดชอบแล้ว");
       if (!task.openForClaim) throw new Error("งานนี้ไม่ได้เปิดให้รับเอง");
+      if (task.reviewerId === user.id) throw new Error("คุณเป็นผู้ตรวจรับของงานนี้ จึงรับงานเองไม่ได้");
       task.assigneeId = user.id;
       task.openForClaim = false;
       if (task.status === "open") {
@@ -403,6 +453,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (!dueDate) throw new Error("กรุณาระบุ Due Date");
       if (task.dueDate === dueDate) return;
       if (!reason.trim()) throw new Error("กรุณาระบุเหตุผลในการเปลี่ยนกำหนดส่ง");
+      ensureTaskDates(task.startDate, dueDate);
       const text = `เปลี่ยนกำหนดส่ง ${fmtDateTime(task.dueDate)} → ${fmtDateTime(dueDate)} (เหตุผล: ${reason})`;
       task.dueDate = dueDate;
       activity(task, user.id, text);
@@ -507,6 +558,50 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     });
   }
 
+  function findCustomList(project: Project, listId: string) {
+    for (const board of project.boards) {
+      const list = board.lists?.find((entry) => entry.id === listId);
+      if (list) return { board, list };
+    }
+    throw new Error("ไม่พบลิสต์ในโครงการนี้");
+  }
+
+  function renameBoardList(projectId: string, listId: string, name: string) {
+    commit((d) => {
+      const user = actor(d);
+      const project = findProject(d, projectId);
+      if (!canManageBoardPermissions(user, project)) throw new PermissionError("คุณไม่มีสิทธิ์แก้ไขลิสต์ในโครงการนี้");
+      const { board, list } = findCustomList(project, listId);
+      const title = name.trim();
+      if (!title || title.length > 100) throw new Error("ระบุชื่อลิสต์ไม่เกิน 100 ตัวอักษร");
+      if (title === list.name) return;
+      if (board.lists!.some((entry) => entry.id !== listId && entry.name.toLowerCase() === title.toLowerCase())) throw new Error("ชื่อลิสต์นี้มีอยู่แล้ว");
+      audit(d, user.id, "rename_list", "project", projectId, `เปลี่ยนชื่อลิสต์ "${list.name}" เป็น "${title}"`);
+      list.name = title;
+    });
+  }
+
+  /** Removes a custom list; its cards go back to their status columns rather than disappearing. */
+  function deleteBoardList(projectId: string, listId: string) {
+    commit((d) => {
+      const user = actor(d);
+      const project = findProject(d, projectId);
+      if (!canManageBoardPermissions(user, project)) throw new PermissionError("คุณไม่มีสิทธิ์ลบลิสต์ในโครงการนี้");
+      const { board, list } = findCustomList(project, listId);
+      board.lists = board.lists!.filter((entry) => entry.id !== listId);
+      if (project.listColors) delete project.listColors[listId];
+      d.tasks
+        .filter((t) => t.projectId === projectId && t.listId === listId)
+        .sort((a, b) => a.order - b.order)
+        .forEach((t) => {
+          t.listId = undefined;
+          placeInList(d, t, null);
+          activity(t, user.id, `ลบลิสต์ "${list.name}" — ย้ายการ์ดกลับไปคอลัมน์สถานะ`);
+        });
+      audit(d, user.id, "delete_list", "project", projectId, `ลบลิสต์ "${list.name}" ในบอร์ด "${board.name}"`);
+    });
+  }
+
   function setListColor(projectId: string, listId: string, color: string | null) {
     commit((d) => {
       const user = actor(d);
@@ -542,6 +637,10 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
 
   function spawnRecurrence(d: Database, task: Task, user: User) {
     if (task.recurrence === "none") return;
+    // One follow-up per round: closing the same round again after a reopen must not spawn another copy.
+    const roundKey = `recur:${task.id}:${task.dueDate}`;
+    if (d.sentKeys.includes(roundKey)) return;
+    d.sentKeys.push(roundKey);
     const project = findProject(d, task.projectId);
     const due = new Date(task.dueDate);
     if (task.recurrence === "daily") due.setDate(due.getDate() + 1);
@@ -667,9 +766,11 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       task.comments.push(comment);
       activity(task, user.id, "แสดงความคิดเห็น");
       // @mentions — members whose "@Full Name" appears in the comment
-      project.members
+      const members = project.members
         .map((m) => d.users.find((u) => u.id === m.userId))
-        .filter((u): u is User => !!u && u.id !== user.id && body.includes(`@${u.name}`))
+        .filter((u): u is User => !!u);
+      mentionedUsers(body, members)
+        .filter((u) => u.id !== user.id)
         .forEach((u) =>
           notify(d, u.id, "mention", `${user.name} กล่าวถึงคุณใน ${id}`, `"${body.trim()}"`, id, `mention:${comment.id}`),
         );
@@ -686,6 +787,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (!input.name.trim()) throw new Error("กรุณาระบุชื่อโครงการ");
       if (!/^[A-Z]{2,5}$/.test(key)) throw new Error("รหัสโครงการต้องเป็นตัวอักษรภาษาอังกฤษ 2–5 ตัว");
       if (d.projects.some((p) => p.key === key)) throw new Error("รหัสโครงการนี้ถูกใช้แล้ว");
+      ensureProjectOwner(d, input.ownerId);
       const id = uid("P");
       const members: ProjectMember[] = [{ userId: input.ownerId, projectRole: "manager" }];
       if (input.ownerId !== user.id && user.role !== "super_admin") members.push({ userId: user.id, projectRole: "manager" });
@@ -707,14 +809,32 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     });
   }
 
-  function updateProject(id: string, patch: Partial<Pick<Project, "name" | "description" | "ownerId" | "startDate" | "endDate" | "archived">>) {
+  /** `null` clears a project date. */
+  function updateProject(id: string, patch: Partial<Pick<Project, "name" | "description" | "ownerId" | "archived"> & { startDate: string | null; endDate: string | null }>) {
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, id);
       if (!(can(d, user, "createProject", project) && (user.role === "super_admin" || isMember(project, user.id)))) {
         throw new PermissionError("คุณไม่มีสิทธิ์แก้ไขโครงการนี้");
       }
-      Object.assign(project, patch);
+      if (patch.name !== undefined && !patch.name.trim()) throw new Error("กรุณาระบุชื่อโครงการ");
+      const startDate = "startDate" in patch ? patch.startDate : project.startDate;
+      const endDate = "endDate" in patch ? patch.endDate : project.endDate;
+      if (startDate && endDate && Date.parse(endDate) < Date.parse(startDate)) throw new Error("วันสิ้นสุดต้องไม่ก่อนวันเริ่มโครงการ");
+      if (patch.ownerId !== undefined && patch.ownerId !== project.ownerId) {
+        ensureProjectOwner(d, patch.ownerId);
+        // The owner manages the project, so make sure they are on it.
+        const owner = d.users.find((u) => u.id === patch.ownerId)!;
+        const membership = project.members.find((m) => m.userId === owner.id);
+        if (membership) membership.projectRole = "manager";
+        else if (owner.role !== "super_admin") project.members.push({ userId: owner.id, projectRole: "manager" });
+      }
+      Object.assign(project, patch, {
+        ...("startDate" in patch ? { startDate: patch.startDate ?? undefined } : {}),
+        ...("endDate" in patch ? { endDate: patch.endDate ?? undefined } : {}),
+      });
+      if (patch.name !== undefined) project.name = patch.name.trim();
+      if (patch.description !== undefined) project.description = patch.description.trim();
       audit(d, user.id, "update", "project", id, `แก้ไขโครงการ (${Object.keys(patch).join(", ")})`);
     });
   }
@@ -790,17 +910,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
         throw new PermissionError("ถอด Manager/Leader ได้เฉพาะ Project Manager ขึ้นไป");
       }
       project.members = project.members.filter((m) => m.userId !== userId);
-      // Unassign open tasks so nothing is left with someone outside the project.
-      d.tasks
-        .filter((t) => t.projectId === projectId && t.status !== "done")
-        .forEach((t) => {
-          if (t.assigneeId === userId) {
-            t.assigneeId = null;
-            t.status = t.status === "todo" ? "open" : t.status;
-            activity(t, user.id, `ถอด ${nameOf(d, userId)} ออกจากโครงการ — งานไม่มีผู้รับผิดชอบ`);
-          }
-          t.collaboratorIds = t.collaboratorIds.filter((c) => c !== userId);
-        });
+      releaseOpenWork(d, user, userId, `ถอด ${nameOf(d, userId)} ออกจากโครงการ`, projectId);
       audit(d, user.id, "remove_member", "project", projectId, `ถอด ${nameOf(d, userId)}`);
     });
   }
@@ -829,6 +939,39 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       project.boards = project.boards.filter((b) => b.id !== boardId);
       audit(d, user.id, "delete_board", "project", projectId, "ลบ Board");
     });
+  }
+
+  /**
+   * Takes `userId` off every unfinished task (in one project, or everywhere):
+   * unstarted work returns to Open for someone else, and leaders are told what was released.
+   */
+  function releaseOpenWork(d: Database, actorUser: User, userId: string, why: string, projectId?: string) {
+    const released = new Map<string, string[]>();
+    d.tasks
+      .filter((t) => (!projectId || t.projectId === projectId) && t.status !== "done")
+      .forEach((t) => {
+        if (t.assigneeId === userId) {
+          t.assigneeId = null;
+          // Work not yet handed in goes back to Open so someone can pick it up.
+          if (t.status === "todo" || t.status === "in_progress") {
+            t.status = "open";
+            placeInList(d, t, null);
+          }
+          activity(t, actorUser.id, `${why} — งานไม่มีผู้รับผิดชอบ`);
+          released.set(t.projectId, [...(released.get(t.projectId) ?? []), t.id]);
+        }
+        if (t.reviewerId === userId) {
+          t.reviewerId = null;
+          activity(t, actorUser.id, `${why} — งานไม่มีผู้ตรวจรับ`);
+        }
+        t.collaboratorIds = t.collaboratorIds.filter((c) => c !== userId);
+      });
+    for (const [pid, ids] of released) {
+      const project = d.projects.find((p) => p.id === pid);
+      if (!project) continue;
+      leadersOf(project).forEach((leader) => leader !== actorUser.id &&
+        notify(d, leader, "reassigned", `งาน ${ids.length} รายการไม่มีผู้รับผิดชอบ`, `${why}\nงานที่ต้องมอบหมายใหม่: ${ids.join(", ")}`, ids.length === 1 ? ids[0] : null));
+    }
   }
 
   // ─── users ──────────────────────────────────────────────────────────────────
@@ -918,7 +1061,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (id === user.id) throw new PermissionError("ไม่สามารถปิดบัญชีของตนเองได้");
       const target = d.users.find((u) => u.id === id);
       if (!target) throw new Error("ไม่พบผู้ใช้");
+      if (target.active === active) return;
       target.active = active;
+      if (!active) releaseOpenWork(d, user, id, `ปิดบัญชี ${target.name}`);
       audit(d, user.id, active ? "activate" : "deactivate", "user", id, `${active ? "เปิด" : "ปิด"}บัญชี ${target.email} (ประวัติงานยังคงอยู่)`);
     });
   }
@@ -940,6 +1085,10 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     commit((d) => {
       const user = actor(d);
       requirePerm(d, user, "manageUsers");
+      const next = { ...d.settings, ...patch };
+      if (next.workStart >= next.workEnd) throw new Error("เวลาเริ่มงานต้องก่อนเวลาเลิกงาน");
+      if (!next.reminderHours.length) throw new Error("เลือกเวลาแจ้งเตือนล่วงหน้าอย่างน้อย 1 ค่า");
+      if (!next.emailDomain?.trim()) throw new Error("กรุณาระบุโดเมนอีเมลบริษัท");
       Object.assign(d.settings, patch);
       audit(d, user.id, "update", "settings", "settings", `แก้ไขการตั้งค่า (${Object.keys(patch).join(", ")})`);
     });
@@ -999,6 +1148,8 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     moveTask,
     moveTaskToList,
     createBoardList,
+    renameBoardList,
+    deleteBoardList,
     setListColor,
     reorderList,
     addChecklistItem,

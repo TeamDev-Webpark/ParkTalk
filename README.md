@@ -22,6 +22,9 @@
 รัน `backend/database/add-project-list-colors.sql` บนฐานข้อมูลเดิมก่อนเริ่ม backend รุ่นที่รองรับสีลิสต์
 
 สำหรับ deployment ให้ตั้ง reverse proxy ของ frontend ให้ส่ง `/api` ไปที่ backend หากแยก origin ให้ตั้ง `VITE_API_BASE_URL` (รวม `/api`) ก่อน build และเพิ่ม origin ของ frontend ใน `CORS_ORIGINS` ฝั่ง backend
+ตั้ง `TRUST_PROXY` (จำนวนชั้นของ proxy เช่น `1`) เมื่อ backend อยู่หลัง reverse proxy เพื่อให้การจำกัดจำนวนครั้งเข้าสู่ระบบแยกตามผู้ใช้แต่ละเครื่อง ไม่ใช่นับรวมทั้งองค์กร
+
+การเข้าสู่ระบบผิด 5 ครั้งใน 15 นาทีจะล็อกบัญชีนั้น 15 นาที และการเปลี่ยนหรือตั้งรหัสผ่านใหม่จะทำให้ token เดิมทุกเครื่องใช้ไม่ได้
 
 ### ฐานข้อมูลที่เคยใช้ Demo
 

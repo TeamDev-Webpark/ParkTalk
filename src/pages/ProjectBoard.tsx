@@ -12,9 +12,11 @@ import {
   KanbanSquare,
   MoreHorizontal,
   Palette,
+  Pencil,
   Plus,
   Star,
   Table2,
+  Trash2,
   Users,
   X,
   Zap,
@@ -28,6 +30,7 @@ import { BoardPermissionsDialog } from "@/components/parktalk/BoardPermissionsDi
 import { TaskCard } from "@/components/parktalk/TaskCard";
 import { TaskFormDialog } from "@/components/parktalk/TaskFormDialog";
 import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -60,7 +63,7 @@ import {
 } from "@/lib/parktalk/constants";
 import { can, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
-import { claimTask, createBoard, createBoardList, createTask, moveTask, moveTaskToList, reorderList, setListColor, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { claimTask, createBoard, createBoardList, createTask, deleteBoardList, moveTask, moveTaskToList, renameBoardList, reorderList, setListColor, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { canEditTask } from "@/lib/parktalk/permissions";
 import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
 import type { Priority, Task, TaskStatus, TimeStatus } from "@/lib/parktalk/types";
@@ -91,6 +94,7 @@ export default function ProjectBoard() {
   const [params, setParams] = useSearchParams();
   const [automationOpen, setAutomationOpen] = useState(false);
   const [colorListId, setColorListId] = useState<string | null>(null);
+  const [listAction, setListAction] = useState<{ kind: "rename" | "delete"; id: string; name: string } | null>(null);
   const db = useDb();
   const me = useCurrentUser();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -426,6 +430,16 @@ export default function ProjectBoard() {
                                 <Palette className="mr-2 h-4 w-4" /> เปลี่ยนสีลิสต์
                               </DropdownMenuItem>
                             )}
+                            {canConfigure && custom && (
+                              <>
+                                <DropdownMenuItem onSelect={() => setListAction({ kind: "rename", id: custom.id, name: custom.name })}>
+                                  <Pencil className="mr-2 h-4 w-4" /> เปลี่ยนชื่อลิสต์
+                                </DropdownMenuItem>
+                                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setListAction({ kind: "delete", id: custom.id, name: custom.name })}>
+                                  <Trash2 className="mr-2 h-4 w-4" /> ลบลิสต์
+                                </DropdownMenuItem>
+                              </>
+                            )}
                             {creatable && <DropdownMenuItem onSelect={() => setComposer(columnId)}>เพิ่มการ์ด</DropdownMenuItem>}
                             {creatable && !custom && (
                               <DropdownMenuItem onSelect={() => { setCreateStatus(status); setCreateOpen(true); }}>สร้างการ์ดแบบละเอียด</DropdownMenuItem>
@@ -558,6 +572,35 @@ export default function ProjectBoard() {
         singleLine
         onConfirm={(name) => run(() => createBoardList(project.id, listBoard.id, name), "สร้างลิสต์แล้ว")}
       />}
+      <ReasonDialog
+        open={listAction?.kind === "rename"}
+        onOpenChange={(o) => !o && setListAction(null)}
+        title="เปลี่ยนชื่อลิสต์"
+        description={listAction ? `ชื่อปัจจุบัน: ${listAction.name}` : undefined}
+        label="ชื่อลิสต์ใหม่"
+        placeholder={listAction?.name}
+        confirmLabel="บันทึกชื่อ"
+        singleLine
+        onConfirm={(name) => listAction ? run(() => renameBoardList(project.id, listAction.id, name), "เปลี่ยนชื่อลิสต์แล้ว") : false}
+      />
+      {listAction?.kind === "delete" && (
+        <AlertDialog open onOpenChange={(open) => !open && setListAction(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>ลบลิสต์ {listAction.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                การ์ด {db.tasks.filter((task) => task.listId === listAction.id).length} ใบในลิสต์นี้จะกลับไปอยู่ในคอลัมน์ตามสถานะของแต่ละใบ — การ์ดจะไม่ถูกลบ
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+              <Button variant="destructive" onClick={async () => {
+                if (await run(() => deleteBoardList(project.id, listAction.id), "ลบลิสต์แล้ว")) setListAction(null);
+              }}>ยืนยันลบลิสต์</Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
       <ReasonDialog
         open={newBoardOpen}
         onOpenChange={setNewBoardOpen}

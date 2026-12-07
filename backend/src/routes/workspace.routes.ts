@@ -7,7 +7,7 @@ import { can, PermissionError, visibleProjects } from "../../../src/lib/parktalk
 import type { Database } from "../../../src/lib/parktalk/types.js";
 import { prisma } from "../lib/prisma.js";
 import { loadDatabase, writeChanges } from "../lib/workspace-db.js";
-import { authenticate, type AuthRequest } from "../middleware/auth.js";
+import { authenticate, issueToken, type AuthRequest } from "../middleware/auth.js";
 import { commands } from "./workspace.commands.js";
 
 const router = Router();
@@ -167,18 +167,24 @@ router.post("/actions/:name", async (req: AuthRequest, res) => {
 });
 
 async function runAction(name: keyof typeof commands, args: unknown, req: AuthRequest, res: Response, select: (workspace: ReturnType<typeof view> & { result: unknown }) => unknown = (workspace) => workspace, status = 200) {
-  const body = commands[name].safeParse(args);
-  if (!body.success) return res.status(400).json({ error: "ข้อมูลที่ส่งมาไม่ถูกต้อง", fields: body.error.flatten().fieldErrors });
+  const input = commands[name].safeParse(args);
+  if (!input.success) return res.status(400).json({ error: "ข้อมูลที่ส่งมาไม่ถูกต้อง", fields: input.error.flatten().fieldErrors });
   const userId = req.user!.id;
   try {
     const response = await mutate((db) => {
       if (!db.users.some((user) => user.id === userId && user.active)) throw new PermissionError("กรุณาเข้าสู่ระบบ");
       const actions = createActions(db, userId, credentials);
       const execute = actions[name] as (...args: unknown[]) => unknown;
-      const result = execute(...body.data);
+      const result = execute(...input.data);
       return { ...view(db, userId), result };
     });
-    res.status(status).set("Cache-Control", "no-store").json(select(response));
+    const body = select(response);
+    // A password change revokes every earlier token; hand this device a fresh one so it stays signed in.
+    if (name === "changePassword" && body && typeof body === "object") {
+      const user = await prisma.users.findUniqueOrThrow({ where: { id: userId }, select: { id: true, email: true, role: true, name: true, password_hash: true } });
+      Object.assign(body, { token: issueToken(user) });
+    }
+    res.status(status).set("Cache-Control", "no-store").json(body);
   } catch (error) {
     if (error instanceof PermissionError) return res.status(403).json({ error: error.message });
     if (error instanceof Prisma.PrismaClientKnownRequestError) {

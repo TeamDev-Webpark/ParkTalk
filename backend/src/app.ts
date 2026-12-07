@@ -6,6 +6,10 @@ import workspaceRoutes, { workspaceResources } from "./routes/workspace.routes.j
 import { prisma } from "./lib/prisma.js";
 
 const app = express();
+// Behind a reverse proxy, trust its X-Forwarded-For so rate limits see each client rather than the proxy.
+// TRUST_PROXY: number of proxy hops (e.g. 1), "true", or an Express trust-proxy value such as "loopback".
+const trustProxy = process.env.TRUST_PROXY?.trim();
+if (trustProxy) app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === "true" ? true : trustProxy);
 const origins = process.env.CORS_ORIGINS?.split(",").map((origin) => origin.trim()).filter(Boolean) ?? [];
 if (origins.length) app.use(cors({ origin: origins }));
 app.use(express.json({ limit: "512kb" }));

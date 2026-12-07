@@ -15,7 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { ROLE_LABEL } from "@/lib/parktalk/constants";
 import { can, canDeleteProject, visibleProjects } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
-import { addMember, createProject, deleteBoard, deleteProject, removeMember, setMemberRole, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { addMember, createProject, deleteBoard, deleteProject, removeMember, setMemberRole, updateProject, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { Switch } from "@/components/ui/switch";
 import { fmtDate, timeStatus } from "@/lib/parktalk/time";
 import type { ProjectMember } from "@/lib/parktalk/types";
 
@@ -83,6 +84,7 @@ export default function Projects() {
                   <div className="min-w-10 h-10 rounded-lg bg-primary/10 px-2 grid place-items-center text-primary font-bold text-sm shrink-0">{p.key}</div>
                   <div className="min-w-0">
                     <h2 className="text-lg font-semibold leading-tight truncate">{p.name}</h2>
+                    {p.archived && <span className="mt-1 inline-block rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">เก็บถาวร</span>}
                     {p.description && <p className="text-sm text-muted-foreground line-clamp-2">{p.description}</p>}
                   </div>
                 </div>
@@ -209,10 +211,17 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
   const project = db.projects.find((p) => p.id === projectId);
   const [newUser, setNewUser] = useState("");
   const [newRole, setNewRole] = useState<ProjectMember["projectRole"]>("member");
+  const [confirm, setConfirm] = useState<{ kind: "member" | "board"; id: string; name: string } | null>(null);
   if (!project || !me) return null;
   const canInvite = can(db, me, "inviteMember", project);
   const canSetRole = can(db, me, "createProject", project);
   const canBoards = can(db, me, "createBoard", project);
+  const canEdit = canSetRole && (me.role === "super_admin" || project.members.some((m) => m.userId === me.id));
+  const confirmLoad = confirm?.kind === "member"
+    ? db.tasks.filter((t) => t.projectId === project.id && t.status !== "done" &&
+      (t.assigneeId === confirm.id || t.reviewerId === confirm.id || t.collaboratorIds.includes(confirm.id))).length
+    : 0;
+  const confirmLists = confirm?.kind === "board" ? project.boards.find((b) => b.id === confirm.id)?.lists?.length ?? 0 : 0;
   const outsiders = db.users.filter((u) => u.active && u.role !== "super_admin" && !project.members.some((m) => m.userId === u.id));
   const selectedOutsider = outsiders.find((u) => u.id === newUser);
 
@@ -244,7 +253,7 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
                   <span className="text-xs rounded-full bg-muted px-2 py-0.5">{m.userId === project.ownerId ? "Owner" : PROJECT_ROLE_LABEL[m.projectRole]}</span>
                 )}
                 {canInvite && m.userId !== project.ownerId && (
-                  <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" aria-label={`ถอด ${u.name}`} onClick={() => run(() => removeMember(project.id, u.id), `ถอด ${u.name} แล้ว`)}>
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" aria-label={`ถอด ${u.name}`} onClick={() => setConfirm({ kind: "member", id: u.id, name: u.name })}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 )}
@@ -283,7 +292,7 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
               <li key={b.id} className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-sm">
                 {b.name}
                 {canBoards && project.boards.length > 1 && (
-                  <button className="text-muted-foreground hover:text-destructive" aria-label={`ลบบอร์ด ${b.name}`} onClick={() => run(() => deleteBoard(project.id, b.id), "ลบบอร์ดแล้ว")}>
+                  <button className="text-muted-foreground hover:text-destructive" aria-label={`ลบบอร์ด ${b.name}`} onClick={() => setConfirm({ kind: "board", id: b.id, name: b.name })}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 )}
@@ -291,7 +300,115 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
             ))}
           </ul>
         </div>
+        {canEdit && <ProjectDetailsForm key={project.id} projectId={project.id} />}
       </DialogContent>
+      {confirm && (
+        <AlertDialog open onOpenChange={(open) => !open && setConfirm(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirm.kind === "member" ? `ถอด ${confirm.name} ออกจากโครงการ?` : `ลบบอร์ด ${confirm.name}?`}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {confirm.kind === "member"
+                  ? confirmLoad > 0
+                    ? `${confirm.name} มีงานที่ยังไม่ปิด ${confirmLoad} รายการในโครงการนี้ งานจะกลับเป็น "ยังไม่มอบหมาย" และถูกนำออกจากผู้ตรวจรับ/ผู้ร่วมงาน`
+                    : `${confirm.name} จะไม่เห็นโครงการนี้อีก`
+                  : confirmLists > 0
+                    ? `ลิสต์ที่สร้างเองในบอร์ดนี้ ${confirmLists} ลิสต์จะถูกลบด้วย การลบนี้ย้อนกลับไม่ได้`
+                    : "การลบนี้ย้อนกลับไม่ได้"}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
+              <Button variant="destructive" onClick={async () => {
+                const ok = confirm.kind === "member"
+                  ? await run(() => removeMember(project.id, confirm.id), `ถอด ${confirm.name} แล้ว`)
+                  : await run(() => deleteBoard(project.id, confirm.id), "ลบบอร์ดแล้ว");
+                if (ok) setConfirm(null);
+              }}>
+                {confirm.kind === "member" ? "ถอดสมาชิก" : "ลบบอร์ด"}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </Dialog>
+  );
+}
+
+/** Name, description, dates, owner and archive state of a project. */
+function ProjectDetailsForm({ projectId }: { projectId: string }) {
+  const db = useDb();
+  const project = db.projects.find((p) => p.id === projectId)!;
+  const initial = () => ({
+    name: project.name,
+    description: project.description,
+    startDate: project.startDate?.slice(0, 10) ?? "",
+    endDate: project.endDate?.slice(0, 10) ?? "",
+    ownerId: project.ownerId,
+    archived: project.archived,
+  });
+  const [form, setForm] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const owners = db.users.filter((u) => u.active && (u.role === "project_manager" || u.role === "super_admin"));
+  const datesInvalid = !!form.startDate && !!form.endDate && form.endDate < form.startDate;
+  const changed = JSON.stringify(form) !== JSON.stringify(initial());
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.name.trim() || datesInvalid || saving) return;
+    setSaving(true);
+    try {
+      await run(() => updateProject(project.id, {
+        name: form.name.trim(),
+        description: form.description.trim(),
+        startDate: form.startDate || null,
+        endDate: form.endDate || null,
+        ownerId: form.ownerId,
+        archived: form.archived,
+      }), "บันทึกข้อมูลโครงการแล้ว");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="border-t pt-4 space-y-3" onSubmit={save} aria-labelledby="project-details-heading">
+      <h3 id="project-details-heading" className="text-sm font-semibold">ข้อมูลโครงการ</h3>
+      <div className="space-y-1.5">
+        <Label htmlFor="pd-name">ชื่อโครงการ *</Label>
+        <Input id="pd-name" value={form.name} maxLength={255} onChange={(e) => set("name", e.target.value)} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="pd-desc">รายละเอียด</Label>
+        <Textarea id="pd-desc" rows={2} value={form.description} onChange={(e) => set("description", e.target.value)} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="pd-start">วันเริ่มโครงการ</Label>
+          <Input id="pd-start" type="date" value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="pd-end">วันสิ้นสุด</Label>
+          <Input id="pd-end" type="date" value={form.endDate} min={form.startDate || undefined} aria-invalid={datesInvalid} onChange={(e) => set("endDate", e.target.value)} />
+        </div>
+      </div>
+      {datesInvalid && <p className="text-sm text-destructive">วันสิ้นสุดต้องไม่ก่อนวันเริ่มโครงการ</p>}
+      <div className="space-y-1.5">
+        <Label htmlFor="pd-owner">เจ้าของโครงการ</Label>
+        <Select value={form.ownerId} onValueChange={(v) => set("ownerId", v)}>
+          <SelectTrigger id="pd-owner"><SelectValue /></SelectTrigger>
+          <SelectContent>{owners.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <Switch checked={form.archived} onCheckedChange={(v) => set("archived", v)} aria-label="เก็บโครงการถาวร" />
+        เก็บถาวร (ซ่อนจากการสร้างงานใหม่)
+      </label>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={!changed || saving} onClick={() => setForm(initial())}>คืนค่า</Button>
+        <Button type="submit" size="sm" disabled={!changed || !form.name.trim() || datesInvalid || saving}>{saving ? "กำลังบันทึก…" : "บันทึกข้อมูลโครงการ"}</Button>
+      </div>
+    </form>
   );
 }

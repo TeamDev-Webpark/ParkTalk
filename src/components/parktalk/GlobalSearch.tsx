@@ -24,7 +24,7 @@ export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChan
   };
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange}>
+    <CommandDialog open={open} onOpenChange={onOpenChange} title="ค้นหาการ์ด งาน หรือสมาชิก">
       <CommandInput placeholder="ค้นหาการ์ด งาน หรือ @สมาชิก..." />
       <CommandList>
         <CommandEmpty>ไม่พบผลลัพธ์</CommandEmpty>

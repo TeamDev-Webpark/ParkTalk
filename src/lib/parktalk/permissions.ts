@@ -117,7 +117,11 @@ export function moveDeniedReason(db: Database, user: User | null, task: Task, to
 
   // Leaving Review is the reviewer's decision (pass → forward, fail → back with a reason).
   if (task.status === "review") {
-    return canReview(db, user, task) ? null : "งานที่รอตรวจ ย้ายได้เฉพาะผู้ตรวจรับหรือหัวหน้าทีม";
+    if (!canReview(db, user, task)) return "งานที่รอตรวจ ย้ายได้เฉพาะผู้ตรวจรับหรือหัวหน้าทีม";
+    if (kind === "approve" && task.assigneeId === user.id && user.role !== "super_admin") {
+      return "ผู้รับผิดชอบตรวจรับงานของตนเองไม่ได้";
+    }
+    return null;
   }
   if (task.status === "done") {
     return canReview(db, user, task) ? null : "งานที่ปิดแล้วเปิดใหม่ได้เฉพาะผู้ตรวจรับหรือหัวหน้าทีม";

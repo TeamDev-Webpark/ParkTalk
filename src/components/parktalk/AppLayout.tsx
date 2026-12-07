@@ -37,6 +37,9 @@ import { logout, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { useBackendStatus } from "@/hooks/use-backend";
 import { cn } from "@/lib/utils";
 
+/** Same as the <title> in index.html, shown on pages outside the app shell. */
+const DEFAULT_TITLE = "ParkTalk by WEBPARK — ระบบวางแผนและมอบหมายงานทีม Dev";
+
 export interface AppLayoutProps {
   children: React.ReactNode;
   title: string;
@@ -61,6 +64,8 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
 
   useEffect(() => {
     document.title = `${title} · ParkTalk`;
+    // Pages outside the app shell (login, register) keep no stale title after sign-out.
+    return () => { document.title = DEFAULT_TITLE; };
   }, [title]);
 
   useEffect(() => {

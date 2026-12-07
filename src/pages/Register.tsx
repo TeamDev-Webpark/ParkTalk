@@ -71,7 +71,7 @@ export default function Register() {
           <>
             <div className="space-y-2">
               <h1 className="text-2xl font-bold">ลงทะเบียนใช้งาน</h1>
-              <p className="text-sm text-muted-foreground">สมัครด้วยอีเมลของคุณและเริ่มใช้งานได้ทันที</p>
+              <p className="text-sm text-muted-foreground">สมัครด้วยอีเมลบริษัทของคุณและเริ่มใช้งานได้ทันที</p>
             </div>
             <form className="space-y-4" onSubmit={submit}>
               <fieldset disabled={submitting || restoring} className="space-y-4">

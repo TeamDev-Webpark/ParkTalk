@@ -102,7 +102,7 @@ describe("store actions", () => {
     expect(() => deleteProject("P1")).toThrow();
 
     login("admin@parktalk.co", DEMO_PASSWORD);
-    updateSettings({ emailEnabled: true, workingHoursOnly: true, workStart: "00:00", workEnd: "00:00" });
+    updateSettings({ emailEnabled: true, workingHoursOnly: true, workStart: "00:00", workEnd: "00:01" });
     login("pm@parktalk.co", DEMO_PASSWORD);
     const input = { title: "ทดสอบลบโครงการ", description: "", priority: "low" as const, assigneeId: "U4", dueDate: new Date(Date.now() + H).toISOString() };
     const deletedTask = createTask({ ...input, projectId: "P1", boardId: "B1" });
@@ -260,5 +260,104 @@ describe("deadline monitor", () => {
     runDeadlineCheckOn(db);
     expect(db.emails.length).toBeGreaterThan(0);
     expect(db.emails.every((email) => email.status === "queued" && email.sentAt === null)).toBe(true);
+  });
+});
+
+describe("audit regressions", () => {
+  const creds = { hash: String, verify: (value: string, hash: string) => value === hash };
+  const as = (state: ReturnType<typeof createSeed>, userId: string) => createActions(state, userId, creds);
+  const task = (state: ReturnType<typeof createSeed>, id: string) => state.tasks.find((entry) => entry.id === id)!;
+
+  it("spawns one recurrence per round even when a closed task is reopened and closed again", () => {
+    const state = createSeed();
+    const lead = as(state, "U3");
+    lead.updateTask("PT-20", { reviewerId: null });
+    const before = state.tasks.length;
+    lead.moveTask("PT-20", "in_progress");
+    lead.moveTask("PT-20", "done");
+    lead.moveTask("PT-20", "todo");
+    lead.moveTask("PT-20", "in_progress");
+    lead.moveTask("PT-20", "done");
+    expect(state.tasks.length - before).toBe(1);
+  });
+
+  it("never lets the assignee review their own work", () => {
+    const state = createSeed();
+    const lead = as(state, "U3");
+    expect(() => lead.updateTask("PT-4", { reviewerId: "U4" })).toThrow("ผู้ตรวจรับ");
+    expect(() => lead.assignTask("PT-1", "U3", "ย้ายงาน")).toThrow("ผู้ตรวจรับ"); // U3 reviews PT-1
+    expect(() => lead.createTask({ projectId: "P1", boardId: "B1", title: "x", description: "", priority: "low",
+      dueDate: new Date(Date.now() + 9 * H).toISOString(), assigneeId: "U4", reviewerId: "U4" })).toThrow("ผู้ตรวจรับ");
+
+    // a leader who is the assignee cannot approve their own card through the reviewClose permission
+    const own = task(state, "PT-6");
+    own.assigneeId = "U3";
+    own.reviewerId = "U2";
+    expect(moveDeniedReason(state, state.users[2], own, "testing")).toMatch("ตรวจรับงานของตนเอง");
+    expect(moveDeniedReason(state, state.users[0], own, "testing")).toBeNull(); // Super Admin may
+  });
+
+  it("clears the reviewer and reopens unstarted work when a member is removed", () => {
+    const state = createSeed();
+    as(state, "U3").updateTask("PT-1", { reviewerId: "U6" });
+    as(state, "U2").removeMember("P1", "U6");
+    expect(task(state, "PT-1").reviewerId).toBeNull();
+
+    as(state, "U2").removeMember("P1", "U4");
+    expect(task(state, "PT-4")).toMatchObject({ assigneeId: null, status: "open" }); // was in_progress
+    expect(task(state, "PT-7")).toMatchObject({ assigneeId: null, status: "review" }); // handed in work keeps its stage
+  });
+
+  it("refuses to assign work to a deactivated member", () => {
+    const state = createSeed();
+    state.users.find((user) => user.id === "U5")!.active = false;
+    expect(() => as(state, "U3").assignTask("PT-3", "U5", "")).toThrow("ใช้งานอยู่");
+  });
+
+  it("mentions only the exact member named after @", () => {
+    const state = createSeed();
+    state.users.find((user) => user.id === "U5")!.name = "Ann";
+    state.users.find((user) => user.id === "U6")!.name = "Anna";
+    as(state, "U4").addComment("PT-1", "hi @Anna please check, mail x@Ann");
+    expect(state.notifications.filter((n) => n.type === "mention").map((n) => n.userId)).toEqual(["U6"]);
+
+    as(state, "U4").addComment("PT-1", "@Ann ok");
+    expect(state.notifications.filter((n) => n.type === "mention").map((n) => n.userId)).toEqual(["U5", "U6"]);
+  });
+
+  it("rejects settings that would break working hours or reminders", () => {
+    const state = createSeed();
+    const admin = as(state, "U1");
+    expect(() => admin.updateSettings({ workStart: "18:00", workEnd: "09:00" })).toThrow("เวลาเริ่มงาน");
+    expect(() => admin.updateSettings({ reminderHours: [] })).toThrow("แจ้งเตือน");
+    expect(() => admin.updateSettings({ emailDomain: " " })).toThrow("โดเมน");
+  });
+
+  it("releases a deactivated user's unfinished work in every project", () => {
+    const state = createSeed();
+    const open = state.tasks.filter((t) => t.assigneeId === "U4" && t.status !== "done");
+    expect(open.length).toBeGreaterThan(0);
+    state.tasks.find((t) => t.id === "PT-2")!.reviewerId = "U4";
+    as(state, "U1").setUserActive("U4", false);
+    for (const t of open) {
+      expect(t.assigneeId).toBeNull();
+      expect(["todo", "in_progress"]).not.toContain(t.status);
+    }
+    expect(state.tasks.some((t) => t.reviewerId === "U4" || t.collaboratorIds.includes("U4"))).toBe(false);
+  });
+
+  it("renames and deletes custom lists without losing their cards", () => {
+    const state = createSeed();
+    const pm = as(state, "U2");
+    const list = pm.createBoardList("P1", "B1", "ด่วน");
+    const other = pm.createBoardList("P1", "B1", "รอ");
+    pm.moveTaskToList("PT-1", list.id, null);
+    expect(() => pm.renameBoardList("P1", list.id, "รอ")).toThrow("มีอยู่แล้ว");
+    expect(() => as(state, "U4").renameBoardList("P1", list.id, "x")).toThrow();
+    pm.renameBoardList("P1", list.id, "ด่วนมาก");
+    expect(state.projects[0].boards[0].lists!.find((l) => l.id === list.id)!.name).toBe("ด่วนมาก");
+    pm.deleteBoardList("P1", list.id);
+    expect(task(state, "PT-1").listId).toBeUndefined();
+    expect(state.projects[0].boards[0].lists!.map((l) => l.id)).toEqual([other.id]);
   });
 });

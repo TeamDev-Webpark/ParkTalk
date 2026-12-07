@@ -35,6 +35,11 @@ export function setToken(token: string | null, remember = false) {
   } catch {}
 }
 
+/** Swaps in a reissued token, keeping it in whichever storage holds the current one. */
+export function replaceToken(token: string) {
+  setToken(token, !getSessionToken() && Boolean(getToken()));
+}
+
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await apiResponse(path, options);
   return res.json();

@@ -402,7 +402,11 @@ export default function TaskDetail() {
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>ยังไม่มอบหมาย</SelectItem>
-                  {members.map((u) => <SelectItem key={u!.id} value={u!.id}>{u!.name}</SelectItem>)}
+                  {members.map((u) => (
+                    <SelectItem key={u!.id} value={u!.id} disabled={u!.id === task.reviewerId}>
+                      {u!.name}{u!.id === task.reviewerId ? " (ผู้ตรวจรับ)" : ""}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             ) : (
@@ -441,7 +445,11 @@ export default function TaskDetail() {
                 <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>ไม่ต้องตรวจรับ</SelectItem>
-                  {members.map((u) => <SelectItem key={u!.id} value={u!.id}>{u!.name}</SelectItem>)}
+                  {members.map((u) => (
+                    <SelectItem key={u!.id} value={u!.id} disabled={u!.id === task.assigneeId}>
+                      {u!.name}{u!.id === task.assigneeId ? " (ผู้รับผิดชอบ)" : ""}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             ) : (

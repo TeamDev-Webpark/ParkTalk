@@ -1,12 +1,18 @@
 import { Router } from "express";
-import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { authenticate, AuthRequest, jwtSecret } from "../middleware/auth.js";
+import { createLimiter } from "../lib/rate-limit.js";
+import { authenticate, AuthRequest, issueToken } from "../middleware/auth.js";
 
 const router = Router();
+const FIFTEEN_MINUTES = 15 * 60_000;
+// Failed logins: 5 per account and 50 per client address in 15 minutes. Registrations: 10 per address per hour.
+const accountFailures = createLimiter(5, FIFTEEN_MINUTES);
+const addressFailures = createLimiter(50, FIFTEEN_MINUTES);
+const registrations = createLimiter(10, 60 * 60_000);
+const tooMany = (seconds: number) => ({ error: `ลองหลายครั้งเกินไป กรุณารอ ${Math.ceil(seconds / 60)} นาทีแล้วลองใหม่` });
 
 const registration = z.object({
   name: z.string().trim().min(1).max(150),
@@ -22,7 +28,15 @@ router.post("/register", async (req, res) => {
   }
   const { name, email, department, password } = input.data;
   const duplicate = { error: "อีเมลนี้มีบัญชีอยู่แล้ว" };
+  const address = req.ip ?? "unknown";
+  const wait = registrations.blockedFor(address);
+  if (wait) return res.status(429).set("Retry-After", String(wait)).json(tooMany(wait));
   try {
+    const settings = await prisma.system_settings.findUnique({ where: { id: 1 }, select: { email_domain: true } });
+    const domain = settings?.email_domain?.trim().toLowerCase();
+    if (!domain) return res.status(503).json({ error: "ยังไม่ได้ตั้งค่าโดเมนอีเมลบริษัท กรุณาติดต่อผู้ดูแลระบบ" });
+    if (!email.endsWith(`@${domain}`)) return res.status(400).json({ error: `ต้องใช้อีเมลบริษัท (@${domain})` });
+    registrations.hit(address);
     const existing = await prisma.users.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } });
     if (existing) return res.status(409).json(duplicate);
 
@@ -54,25 +68,23 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ error: "Email and password are required" });
     }
 
-    const user = await prisma.users.findUnique({
-      where: { email: email.trim().toLowerCase() },
-    });
-
-    if (!user || user.password_hash === "$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6x8ecgy5pLBIgkNyfvqC") {
+    const normalized = email.trim().toLowerCase();
+    const address = req.ip ?? "unknown";
+    const wait = Math.max(accountFailures.blockedFor(normalized), addressFailures.blockedFor(address));
+    if (wait) return res.status(429).set("Retry-After", String(wait)).json(tooMany(wait));
+    const fail = () => {
+      accountFailures.hit(normalized);
+      addressFailures.hit(address);
       return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
-    }
+    };
 
-    const valid = await bcrypt.compare(password, user.password_hash);
-    if (!valid) {
-      return res.status(401).json({ error: "อีเมลหรือรหัสผ่านไม่ถูกต้อง" });
-    }
+    const user = await prisma.users.findUnique({ where: { email: normalized } });
+    if (!user || user.password_hash === "$2b$10$EpRnTzVlqHNP0.fUbXUwSOyuiXe/QLSUG6x8ecgy5pLBIgkNyfvqC") return fail();
+    if (!(await bcrypt.compare(password, user.password_hash))) return fail();
+    accountFailures.reset(normalized);
     if (!user.active) return res.status(403).json({ error: "บัญชียังไม่เปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ" });
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role, name: user.name },
-      jwtSecret(),
-      { expiresIn: "7d", algorithm: "HS256" }
-    );
+    const token = issueToken(user);
 
     const { password_hash, ...safeUser } = user;
     return res.json({ token, user: safeUser });

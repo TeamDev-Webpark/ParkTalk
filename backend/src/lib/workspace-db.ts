@@ -226,6 +226,13 @@ export async function writeChanges(tx: Prisma.TransactionClient, before: Databas
       await tx.$executeRaw`DELETE FROM task_board_lists WHERE task_id = ${id}`;
     }
   }
+  // Renamed and removed custom lists (cards have already left a removed list above).
+  const keptLists = new Map(after.projects.flatMap((project) => project.boards.flatMap((board) => (board.lists ?? []).map((list) => [list.id, list.name] as const))));
+  for (const list of before.projects.flatMap((project) => project.boards.flatMap((board) => board.lists ?? []))) {
+    const name = keptLists.get(list.id);
+    if (name === undefined) await tx.$executeRaw`DELETE FROM board_lists WHERE id = ${list.id}`;
+    else if (name !== list.name) await tx.$executeRaw`UPDATE board_lists SET name = ${name} WHERE id = ${list.id}`;
+  }
   const oldUsers = new Map(before.users.map((user) => [user.id, user]));
   const oldCovers = new Map(before.tasks.map((task) => [task.id, task.coverAttachmentId]));
   for (const { id, coverAttachmentId } of after.tasks) {

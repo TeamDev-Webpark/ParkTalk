@@ -44,6 +44,8 @@ export const commands = {
   moveTask: z.union([z.tuple([id, status]), z.tuple([id, status, reason]), z.tuple([id, status, reason, id.nullable()]), z.tuple([id, status, reason, id.nullable(), enabled])]),
   moveTaskToList: z.tuple([id, id, id.nullable()]),
   createBoardList: z.tuple([id, id, title.max(100)]),
+  renameBoardList: z.tuple([id, id, title.max(100)]),
+  deleteBoardList: z.tuple([id, id]),
   setListColor: z.tuple([id, id, z.string().regex(LIST_COLOR_PATTERN).nullable()]),
   reorderList: z.tuple([z.array(id).max(5000).transform((ids) => [...new Set(ids)])]),
   addChecklistItem: z.tuple([id, title]),

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { apiLogin, getSessionToken, getToken, request, setToken, TOKEN_KEY } from "./api";
+import { apiLogin, getSessionToken, getToken, replaceToken, request, setToken, TOKEN_KEY } from "./api";
 import { DEFAULT_PERMISSIONS } from "./constants";
 import type { createActions } from "./domain";
 import type { Attachment, Database, User } from "./types";
@@ -138,11 +138,12 @@ function mutateWorkspace<T>(path: string, options: RequestInit) {
     const result = pending.then(async () => {
       if (generation !== current || !workspace) throw new Error("กรุณาเข้าสู่ระบบ");
       try {
-        const response = await request<Workspace & { result: T }>(path, {
+        const response = await request<Workspace & { result: T; token?: string }>(path, {
           method: "POST",
           ...options,
         });
         if (generation !== current) throw new Error("เซสชันเปลี่ยน กรุณาเข้าสู่ระบบอีกครั้ง");
+        if (response.token) replaceToken(response.token);
         workspace = { db: response.db, userId: response.userId };
         emit();
         return response.result;
@@ -183,6 +184,8 @@ export const changeDueDate = action("changeDueDate");
 export const moveTask = action("moveTask");
 export const moveTaskToList = action("moveTaskToList");
 export const createBoardList = action("createBoardList");
+export const renameBoardList = action("renameBoardList");
+export const deleteBoardList = action("deleteBoardList");
 export const setListColor = action("setListColor");
 export const reorderList = action("reorderList");
 export const addChecklistItem = action("addChecklistItem");

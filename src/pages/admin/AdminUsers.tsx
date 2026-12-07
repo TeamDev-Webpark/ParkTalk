@@ -116,7 +116,8 @@ export default function AdminUsers() {
         title={`ตั้งรหัสผ่านใหม่ · ${db.users.find((u) => u.id === resetFor)?.name ?? ""}`}
         label="รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)"
         confirmLabel="บันทึกรหัสผ่าน"
-        singleLine
+        secret
+        minLength={8}
         onConfirm={(pw) => run(() => resetFor && resetPassword(resetFor, pw), "ตั้งรหัสผ่านใหม่แล้ว")}
       />
     </AdminPage>

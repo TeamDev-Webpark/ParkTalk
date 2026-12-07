@@ -214,7 +214,13 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
             <div className="grid sm:grid-cols-3 gap-4">
               <div className="space-y-2">
                 <Label>ผู้รับผิดชอบ</Label>
-                <Select value={form.assigneeId} onValueChange={(v) => setForm((f) => ({ ...f, assigneeId: v, openForClaim: v === NONE ? f.openForClaim : false }))}>
+                <Select value={form.assigneeId} onValueChange={(v) => setForm((f) => ({
+                  ...f,
+                  assigneeId: v,
+                  openForClaim: v === NONE ? f.openForClaim : false,
+                  // nobody reviews their own work
+                  reviewerId: v !== NONE && v === f.reviewerId ? NONE : f.reviewerId,
+                }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NONE}>ยังไม่มอบหมาย</SelectItem>
@@ -228,7 +234,7 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NONE}>ไม่ต้องตรวจรับ</SelectItem>
-                    {members.map((u) => <SelectItem key={u!.id} value={u!.id}>{u!.name}</SelectItem>)}
+                    {members.filter((u) => u!.id !== form.assigneeId).map((u) => <SelectItem key={u!.id} value={u!.id}>{u!.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
