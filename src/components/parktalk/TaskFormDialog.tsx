@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { CREATABLE_STATUSES, LABELS, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL } from "@/lib/parktalk/constants";
 import { cn } from "@/lib/utils";
-import { can, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import { createTask, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { fromLocalInput, toLocalInput } from "@/lib/parktalk/time";
@@ -82,7 +82,7 @@ export function TaskFormDialog({ open, onOpenChange, projectId, boardId, dueDate
   }, [open]);
 
   const project = projects.find((p) => p.id === form.projectId);
-  const members = (project?.members ?? []).map((m) => db.users.find((u) => u.id === m.userId)).filter((u) => u?.active);
+  const members = (project ? workingMembers(project) : []).map((m) => db.users.find((u) => u.id === m.userId)).filter((u) => u?.active);
   const canAssign = !!project && can(db, me, "assignTask", project, form.boardId);
   const assignable = canAssign ? members : members.filter((u) => u!.id === me?.id);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));

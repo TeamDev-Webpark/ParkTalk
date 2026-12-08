@@ -1,4 +1,4 @@
-import { ArrowUpRight, BellRing, ClipboardList, FolderKanban, History, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowUpRight, BellRing, ClipboardList, FolderKanban, History, Settings, ShieldCheck, UserSearch, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AdminPage } from "@/components/parktalk/AdminPage";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
 const managementLinks = [
   { to: "/admin/users", label: "จัดการผู้ใช้", description: "สร้างบัญชี เปลี่ยนบทบาท และจัดการสถานะ", icon: UsersRound },
   { to: "/admin/permissions", label: "สิทธิ์ระดับระบบ", description: "กำหนดสิทธิ์สร้างโครงการและจัดการสมาชิก", icon: ShieldCheck },
+  { to: "/admin/view-as", label: "ดูสิทธิ์ในมุมผู้ใช้", description: "ตรวจว่าแต่ละบัญชีเห็นโครงการใดและทำอะไรได้", icon: UserSearch },
   { to: "/admin/settings", label: "ตั้งค่าระบบ", description: "ข้อมูลบริษัท การแจ้งเตือน และเวลาทำการ", icon: Settings },
   { to: "/admin/audit-logs", label: "ประวัติระบบ", description: "ค้นหาและส่งออกบันทึกการเปลี่ยนแปลง", icon: History },
 ];
@@ -52,7 +53,7 @@ export default function AdminDashboard() {
 
       <section className="space-y-3" aria-labelledby="admin-management">
         <h2 id="admin-management" className="text-lg font-semibold">จัดการระบบ</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {managementLinks.map(({ to, label, description, icon: Icon }) => (
             <Link key={to} to={to} className="group flex items-start gap-3 rounded-lg border bg-card p-4 shadow-card transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />

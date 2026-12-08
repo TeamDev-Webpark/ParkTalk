@@ -49,7 +49,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { IMAGE_ATTACHMENT_EXTENSION, LABELS, MAX_ATTACHMENT_BYTES, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/parktalk/constants";
 import { requestFile } from "@/lib/parktalk/api";
 import { cn } from "@/lib/utils";
-import { can, canDeleteTask, canEditTask, canViewProject, moveDeniedReason, moveKind } from "@/lib/parktalk/permissions";
+import { can, canDeleteTask, canEditTask, canViewProject, moveDeniedReason, moveKind, workingMembers } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import {
   addAttachment,
@@ -115,7 +115,7 @@ export default function TaskDetail() {
   }
 
   const userOf = (uid: string | null) => db.users.find((u) => u.id === uid) ?? null;
-  const members = project.members.map((m) => userOf(m.userId)).filter((u) => u && u.active);
+  const members = workingMembers(project).map((m) => userOf(m.userId)).filter((u) => u && u.active);
   const mentionMembers = project.members.flatMap(({ userId }) => {
     const member = userOf(userId);
     return member ? [member] : [];

@@ -11,7 +11,7 @@ const date = z.string().datetime({ offset: true });
 const projectDate = z.string().refine((value) => /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value) && Number.isFinite(Date.parse(value)));
 const status = z.enum(["open", "todo", "in_progress", "review", "testing", "deploy", "done", "standby", "documents"]);
 const role = z.enum(["super_admin", "project_manager", "team_leader", "developer"]);
-const projectRole = z.enum(["manager", "leader", "member"]);
+const projectRole = z.enum(["manager", "leader", "member", "viewer"]);
 const boardAction = z.enum(["createTask", "editOthersTask", "assignTask", "selfAssign", "updateOwnTask", "changeDueDate", "reviewClose"]);
 const systemAction = z.enum(["createProject", "viewAllProjects", "viewAuditLog", "leadProjects"]);
 const password = z.string().min(8).refine((value) => Buffer.byteLength(value) <= 72, "รหัสผ่านยาวเกิน 72 ไบต์");
@@ -58,7 +58,7 @@ export const commands = {
   createProject: z.tuple([z.object({ name: title, key: z.string().max(20), description: text, ownerId: id })]),
   updateProject: z.tuple([id, z.object({
     name: title, description: text, ownerId: id,
-    startDate: projectDate.nullable(), endDate: projectDate.nullable(), archived: enabled,
+    startDate: projectDate.nullable(), endDate: projectDate.nullable(), archived: enabled, private: enabled,
   }).partial()]),
   deleteProject: z.tuple([id]),
   addMember: z.tuple([id, id, projectRole]),

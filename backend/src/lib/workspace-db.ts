@@ -13,7 +13,7 @@ type Delegate = {
 const fields = (names: string) => names.split(" ").map((field) => field.split(":"));
 const tables = {
   users: fields("id name email password:password_hash role department avatarUrl:avatar_url active createdAt:created_at"),
-  projects: fields("id key name description ownerId:owner_id startDate:start_date endDate:end_date archived createdAt:created_at"),
+  projects: fields("id key name description ownerId:owner_id startDate:start_date endDate:end_date archived private:is_private createdAt:created_at"),
   boards: fields("id projectId:project_id name permissions"),
   project_members: fields("projectId:project_id userId:user_id projectRole:project_role"),
   project_task_counters: fields("projectId:project_id value:current_val"),
@@ -117,6 +117,7 @@ export async function loadDatabase(tx: Prisma.TransactionClient): Promise<Databa
       description: project.description ?? "",
       startDate: project.startDate ?? undefined,
       endDate: project.endDate ?? undefined,
+      private: project.private ?? false,
       listColors: colorsByProject.get(String(project.id)),
       boards: rows.boards.filter((board) => board.projectId === project.id)
         .map(({ projectId: _project, permissions: boardPermissions, ...board }) => ({
@@ -151,7 +152,7 @@ function flatten(db: Database): TableRows {
   const { projects, tasks } = db;
   const data: Record<Table, object[]> = {
     users: db.users,
-    projects,
+    projects: projects.map((project) => ({ ...project, private: project.private ?? false })),
     boards: projects.flatMap((project) => project.boards.map((board) => ({ ...board, permissions: board.permissions ?? {}, projectId: project.id }))),
     project_members: projects.flatMap((project) => project.members.map((member) => ({ ...member, projectId: project.id }))),
     project_task_counters: Object.entries(db.counters).map(([projectId, value]) => ({ projectId, value })),

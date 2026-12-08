@@ -23,7 +23,7 @@ import { UserAvatar } from "@/components/parktalk/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { can, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
 import { useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { relativeDue, timeStatus } from "@/lib/parktalk/time";
 import type { Task, TaskStatus } from "@/lib/parktalk/types";
@@ -68,7 +68,7 @@ export default function CalendarPage() {
   const canCreate = projects.some((p) => (projectId === ALL || p.id === projectId) && can(db, me, "createTask", p));
   const memberIds = useMemo(() => {
     const ps = projectId === ALL ? projects : projects.filter((p) => p.id === projectId);
-    return [...new Set(ps.flatMap((p) => p.members.map((m) => m.userId)))];
+    return [...new Set(ps.flatMap((p) => workingMembers(p).map((m) => m.userId)))];
   }, [projects, projectId]);
 
   const tasks = useMemo(

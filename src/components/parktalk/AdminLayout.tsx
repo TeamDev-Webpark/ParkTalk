@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ClipboardList, KanbanSquare, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { ClipboardList, KanbanSquare, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, UserSearch, UsersRound } from "lucide-react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -13,6 +13,7 @@ const links = [
   { to: "/admin", label: "แดชบอร์ดผู้ดูแล", icon: LayoutDashboard },
   { to: "/admin/users", label: "บัญชีผู้ใช้", icon: UsersRound },
   { to: "/admin/permissions", label: "สิทธิ์ระดับระบบ", icon: ShieldCheck },
+  { to: "/admin/view-as", label: "ดูสิทธิ์ในมุมผู้ใช้", icon: UserSearch },
   { to: "/admin/settings", label: "ตั้งค่าระบบ", icon: Settings },
   { to: "/admin/audit-logs", label: "ประวัติระบบ", icon: ClipboardList },
 ];

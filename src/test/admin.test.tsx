@@ -325,3 +325,12 @@ it("saves system permissions only after a review, and refuses a stale save", asy
   expect(await screen.findByText(/มีผู้อื่นแก้สิทธิ์ไปก่อนแล้ว/)).toBeInTheDocument();
   expect(backend.getDb().settings.permissions.developer.createProject).toBe(false);
 });
+
+it("opens the read-only view-as page from the admin menu", async () => {
+  await login("admin@parktalk.co", DEMO_PASSWORD);
+  window.history.replaceState(null, "", "/admin/view-as");
+  render(<App />);
+  expect(await screen.findByRole("heading", { level: 1, name: "ดูสิทธิ์ในมุมผู้ใช้" })).toBeInTheDocument();
+  expect(screen.getByText("เลือกบัญชีเพื่อดูสิทธิ์ในแต่ละโครงการ")).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: /ดูสิทธิ์ในมุมผู้ใช้/ }).length).toBeGreaterThan(0);
+});

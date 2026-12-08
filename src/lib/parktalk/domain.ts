@@ -15,6 +15,7 @@ import {
   isBoardAction,
   isInvolved,
   isMember,
+  takesPart,
   isSystemAction,
   lockedSystemPermission,
   moveDeniedReason,
@@ -76,7 +77,7 @@ function findProject(d: Database, id: string) {
 
 function validateParticipants(db: Database, project: Project, ids: (string | null | undefined)[]) {
   for (const id of ids) {
-    if (id && (!isMember(project, id) || !db.users.some((user) => user.id === id && user.active))) {
+    if (id && (!takesPart(project, id) || !db.users.some((user) => user.id === id && user.active))) {
       throw new Error("ผู้รับผิดชอบ ผู้ตรวจรับ และผู้ร่วมงานต้องเป็นสมาชิกที่ใช้งานอยู่ในโครงการ");
     }
   }
@@ -183,7 +184,7 @@ function notify(
 }
 
 function leadersOf(project: Project) {
-  return project.members.filter((m) => m.projectRole !== "member").map((m) => m.userId);
+  return project.members.filter((m) => m.projectRole === "manager" || m.projectRole === "leader").map((m) => m.userId);
 }
 
 export interface TaskInput {
@@ -405,7 +406,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       requirePerm(d, user, "assignTask", project, task.boardId);
       const previous = task.assigneeId;
       if (previous === assigneeId) return;
-      if (assigneeId && (!isMember(project, assigneeId) || !d.users.some((entry) => entry.id === assigneeId && entry.active))) {
+      if (assigneeId && (!takesPart(project, assigneeId) || !d.users.some((entry) => entry.id === assigneeId && entry.active))) {
         throw new Error("ผู้รับงานต้องเป็นสมาชิกที่ใช้งานอยู่ในโครงการ");
       }
       ensureNotSelfReview(assigneeId, task.reviewerId);
@@ -769,9 +770,9 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const user = actor(d);
       const task = findTask(d, id);
       const project = findProject(d, task.projectId);
-      // "ดูทุก Project" is read-only: only members (and Super Admin) take part.
-      if (!isMember(project, user.id) && user.role !== "super_admin") {
-        throw new PermissionError("คอมเมนต์ได้เฉพาะสมาชิกโครงการ");
+      // "ดูทุก Project" and the viewer role are read-only: only working members (and Super Admin) take part.
+      if (!takesPart(project, user.id) && user.role !== "super_admin") {
+        throw new PermissionError("คอมเมนต์ได้เฉพาะสมาชิกโครงการที่ไม่ใช่ผู้ชม");
       }
       if (!body.trim()) throw new Error("กรุณาพิมพ์ความคิดเห็น");
       const comment = { id: uid("M"), userId: user.id, body: body.trim(), createdAt: nowIso() };
@@ -815,6 +816,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
         members,
         boards: [{ id: uid("B"), name: "Main", permissions: defaultBoardPermissions() }],
         archived: false,
+        private: false,
         createdAt: nowIso(),
       };
       d.projects.push(project);
@@ -825,7 +827,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
   }
 
   /** `null` clears a project date. */
-  function updateProject(id: string, patch: Partial<Pick<Project, "name" | "description" | "ownerId" | "archived"> & { startDate: string | null; endDate: string | null }>) {
+  function updateProject(id: string, patch: Partial<Pick<Project, "name" | "description" | "ownerId" | "archived" | "private"> & { startDate: string | null; endDate: string | null }>) {
     commit((d) => {
       const user = actor(d);
       const project = findProject(d, id);
@@ -852,6 +854,8 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (patch.name !== undefined) project.name = patch.name.trim();
       if (patch.description !== undefined) project.description = patch.description.trim();
       audit(d, user.id, "update", "project", id, `แก้ไขโครงการ (${Object.keys(patch).join(", ")})`);
+      // Made private: whoever saw it only through "ดูทุก Project" keeps nothing that points into it.
+      if (patch.private) d.users.forEach((u) => forgetProject(d, u.id, project));
     });
   }
 
@@ -907,6 +911,8 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (m.projectRole === projectRole) return;
       audit(d, user.id, "member_role", "project", projectId, `${nameOf(d, userId)}: ${m.projectRole} → ${projectRole}`);
       m.projectRole = projectRole;
+      // A viewer only reads: cards they hold or review would be stuck with them.
+      if (projectRole === "viewer") releaseOpenWork(d, user, userId, `${nameOf(d, userId)} เปลี่ยนเป็นผู้ชม`, projectId);
     });
   }
 
@@ -921,6 +927,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       if (denied) throw new PermissionError(denied);
       project.members = project.members.filter((m) => m.userId !== userId);
       releaseOpenWork(d, user, userId, `ถอด ${nameOf(d, userId)} ออกจากโครงการ`, projectId);
+      forgetProject(d, userId, project);
       audit(d, user.id, "remove_member", "project", projectId, `ถอด ${nameOf(d, userId)}`);
     });
   }
@@ -948,6 +955,24 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       }
       project.boards = project.boards.filter((b) => b.id !== boardId);
       audit(d, user.id, "delete_board", "project", projectId, "ลบ Board");
+    });
+  }
+
+  /**
+   * What someone who can no longer see `project` still carries of it: the
+   * favourite, and notifications and unsent emails about its tasks, which would
+   * only open a "not found" page. Mail already sent stays as a record.
+   */
+  function forgetProject(d: Database, userId: string, project: Project) {
+    if (canViewProject(d, d.users.find((u) => u.id === userId) ?? null, project)) return;
+    const taskIds = new Set(d.tasks.filter((t) => t.projectId === project.id).map((t) => t.id));
+    const target = d.users.find((u) => u.id === userId);
+    if (target?.favoriteProjectIds) target.favoriteProjectIds = target.favoriteProjectIds.filter((id) => id !== project.id);
+    d.notifications = d.notifications.filter((n) => n.userId !== userId || !n.taskId || !taskIds.has(n.taskId));
+    d.emails = d.emails.filter((email) => {
+      if (email.toUserId !== userId || email.status !== "queued") return true;
+      const taskLink = /\n\nเปิดงาน: \/tasks\/([^\n]+)\n\n— ParkTalk$/.exec(email.body);
+      return !taskLink || !taskIds.has(taskLink[1]);
     });
   }
 

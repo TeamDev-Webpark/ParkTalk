@@ -61,7 +61,7 @@ import {
   STATUS_TH,
   TIME_STATUS_LABEL,
 } from "@/lib/parktalk/constants";
-import { can, canInProject, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, canInProject, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
 import { run } from "@/lib/parktalk/run";
 import { claimTask, createBoard, createBoardList, createTask, deleteBoardList, moveTask, moveTaskToList, renameBoardList, reorderList, setListColor, useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { canEditTask } from "@/lib/parktalk/permissions";
@@ -192,7 +192,7 @@ export default function ProjectBoard() {
     );
   }
 
-  const members = project.members.map((m) => db.users.find((u) => u.id === m.userId)).filter((u) => u?.active);
+  const members = workingMembers(project).map((m) => db.users.find((u) => u.id === m.userId)).filter((u) => u?.active);
   const currentBoard = boardId !== ALL ? boardId : project.boards.find((board) => can(db, me, "createTask", project, board.id))?.id;
   const canCreate = currentBoard !== undefined && can(db, me, "createTask", project, currentBoard);
   const canConfigure = project.boards.length > 0 && canManageBoardPermissions(me, project);

@@ -22,6 +22,7 @@ import AdminUsers from "./pages/admin/AdminUsers.tsx";
 import AdminDashboard from "./pages/admin/AdminDashboard.tsx";
 import AdminPermissions from "./pages/admin/AdminPermissions.tsx";
 import AdminSettings from "./pages/admin/AdminSettings.tsx";
+import AdminViewAsUser from "./pages/admin/AdminViewAsUser.tsx";
 import AdminAuditLogs, { ProjectHistory } from "./pages/admin/AdminAuditLogs.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -112,6 +113,7 @@ const App = () => {
                   <Route index element={<AdminDashboard />} />
                   <Route path="users" element={<AdminUsers />} />
                   <Route path="permissions" element={<AdminPermissions />} />
+                  <Route path="view-as" element={<AdminViewAsUser />} />
                   <Route path="settings" element={<AdminSettings />} />
                   <Route path="audit-logs" element={<AdminAuditLogs />} />
                 </Route>

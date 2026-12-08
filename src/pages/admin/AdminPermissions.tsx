@@ -103,7 +103,7 @@ export default function AdminPermissions() {
                 </TableCell>
                 <TableCell className="text-center">
                   <span className="inline-flex items-center gap-1" title="Super Admin มีทุกสิทธิ์เสมอ">
-                    <Checkbox className="rounded-[4px]" checked disabled aria-label={`${ROLE_LABEL.super_admin} · ${ACTION_LABEL[a]} (ล็อก)`} />
+                    <Checkbox checked disabled aria-label={`${ROLE_LABEL.super_admin} · ${ACTION_LABEL[a]} (ล็อก)`} />
                     <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
                   </span>
                 </TableCell>
@@ -116,7 +116,6 @@ export default function AdminPermissions() {
                     <TableCell key={r} className={changed ? "text-center bg-primary/10" : "text-center"}>
                       <span className="inline-flex items-center gap-1" title={locked ? `ล็อก: ${locked.reason}` : offDefault ? "ต่างจากค่าเริ่มต้น" : undefined}>
                         <Checkbox
-                          className="rounded-[4px]"
                           checked={value}
                           disabled={!!locked}
                           onCheckedChange={(v) => set(r, a, v === true)}

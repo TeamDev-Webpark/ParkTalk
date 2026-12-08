@@ -15,8 +15,9 @@ export const PROJECT_ROLE_LABEL: Record<ProjectRole, string> = {
   manager: "ผู้ดูแลโครงการ",
   leader: "หัวหน้าทีม",
   member: "สมาชิก",
+  viewer: "ผู้ชม",
 };
-export const PROJECT_ROLES: ProjectRole[] = ["manager", "leader", "member"];
+export const PROJECT_ROLES: ProjectRole[] = ["manager", "leader", "member", "viewer"];
 
 export const SYSTEM_ACTIONS: SystemAction[] = ["createProject", "viewAllProjects", "viewAuditLog", "leadProjects"];
 
@@ -43,11 +44,23 @@ export const LOCKED_SYSTEM_PERMISSIONS: Partial<Record<Role, Partial<Record<Syst
   },
 };
 
+export const PROJECT_ACTION_LABEL: Record<ProjectAction, string> = {
+  editProject: "แก้ไขข้อมูลโครงการ",
+  transferOwnership: "โอนความเป็นเจ้าของ",
+  deleteProject: "ลบโครงการ",
+  createBoard: "สร้างบอร์ด",
+  deleteBoard: "ลบบอร์ด",
+  configureBoards: "ตั้งสิทธิ์และลิสต์ของบอร์ด",
+  manageMembers: "เชิญและถอดสมาชิก",
+};
+export const PROJECT_ACTIONS = Object.keys(PROJECT_ACTION_LABEL) as ProjectAction[];
+
 /** What each project role may do inside its project (Super Admin may do all of it). */
 export const PROJECT_ROLE_ACTIONS: Record<ProjectRole, readonly ProjectAction[]> = {
   manager: ["editProject", "createBoard", "deleteBoard", "configureBoards", "manageMembers"],
   leader: ["createBoard", "manageMembers"],
   member: [],
+  viewer: [],
 };
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {

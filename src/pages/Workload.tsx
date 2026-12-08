@@ -7,7 +7,7 @@ import { UserAvatar } from "@/components/parktalk/UserAvatar";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ROLE_LABEL, STATUS_LABEL } from "@/lib/parktalk/constants";
-import { can, visibleProjects } from "@/lib/parktalk/permissions";
+import { can, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
 import { useCurrentUser, useDb } from "@/lib/parktalk/store";
 import { relativeDue, timeStatus } from "@/lib/parktalk/time";
 import type { TaskStatus } from "@/lib/parktalk/types";
@@ -33,7 +33,7 @@ export default function Workload() {
 
   const rows = useMemo(() => {
     const ps = projectId === ALL ? projects : projects.filter((p) => p.id === projectId);
-    const ids = [...new Set(ps.flatMap((p) => p.members.map((m) => m.userId)))];
+    const ids = [...new Set(ps.flatMap((p) => workingMembers(p).map((m) => m.userId)))];
     return ids
       .map((id) => db.users.find((u) => u.id === id))
       .filter((u) => u && u.active)

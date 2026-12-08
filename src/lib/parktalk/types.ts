@@ -57,7 +57,7 @@ export interface User {
   createdAt: string;
 }
 
-export type ProjectRole = "manager" | "leader" | "member";
+export type ProjectRole = "manager" | "leader" | "member" | "viewer";
 
 export interface ProjectMember {
   userId: string;
@@ -87,6 +87,8 @@ export interface Project {
   boards: Board[];
   listColors?: Record<string, string>;
   archived: boolean;
+  /** Seen only by its members and Super Admin — "ดูทุก Project" does not reach it. */
+  private?: boolean;
   createdAt: string;
 }
 

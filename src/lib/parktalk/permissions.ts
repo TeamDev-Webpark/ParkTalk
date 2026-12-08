@@ -42,7 +42,7 @@ export function permissionsVersion(permissions: Settings["permissions"]) {
 
 // ─── project roles ────────────────────────────────────────────────────────────
 
-const PROJECT_ROLE_RANK: Record<ProjectRole, number> = { member: 1, leader: 2, manager: 3 };
+const PROJECT_ROLE_RANK: Record<ProjectRole, number> = { viewer: 0, member: 1, leader: 2, manager: 3 };
 
 /**
  * What a user may do inside a project. It follows the project role only — the
@@ -73,8 +73,8 @@ export function activeManagers(db: Database, project: Project) {
 /** The project roles `user` may hand out (or take away) in `project`. */
 export function assignableProjectRoles(user: User | null, project: Project): ProjectRole[] {
   if (!user?.active) return [];
-  if (user.role === "super_admin" || projectRoleOf(project, user.id) === "manager") return ["manager", "leader", "member"];
-  return canInProject(user, project, "manageMembers") ? ["member"] : [];
+  if (user.role === "super_admin" || projectRoleOf(project, user.id) === "manager") return ["manager", "leader", "member", "viewer"];
+  return canInProject(user, project, "manageMembers") ? ["member", "viewer"] : [];
 }
 
 /**
@@ -163,6 +163,17 @@ export function isMember(project: Project | undefined, userId: string) {
   return !!project?.members.some((m) => m.userId === userId);
 }
 
+/** A member who works in the project — everyone but a viewer, who only reads. */
+export function takesPart(project: Project | undefined, userId: string) {
+  const role = projectRoleOf(project, userId);
+  return !!role && role !== "viewer";
+}
+
+/** The members who can hold, review or join work: viewers are left out of every picker. */
+export function workingMembers(project: Project) {
+  return project.members.filter((m) => m.projectRole !== "viewer");
+}
+
 export function projectRoleOf(project: Project | undefined, userId: string) {
   return project?.members.find((m) => m.userId === userId)?.projectRole ?? null;
 }
@@ -177,7 +188,7 @@ export function can(db: Database, user: User | null, action: Action, project?: P
   if (action === "manageUsers") return user.role === "super_admin";
   if (isBoardAction(action)) {
     return (project ? [project] : db.projects).some((p) =>
-      (user.role === "super_admin" || isMember(p, user.id)) &&
+      (user.role === "super_admin" || takesPart(p, user.id)) &&
       p.boards.some((board) => (boardId === undefined || board.id === boardId) &&
         boardPermission(board, user.role, action)),
     );
@@ -194,7 +205,19 @@ export function boardPermission(board: Board, role: User["role"], action: BoardA
 
 export function canViewProject(db: Database, user: User | null, project: Project) {
   if (!user) return false;
-  return can(db, user, "viewAllProjects") || isMember(project, user.id);
+  if (user.role === "super_admin" || isMember(project, user.id)) return true;
+  return !project.private && can(db, user, "viewAllProjects");
+}
+
+/** Whether `user` sees `project`, and the one reason that decides it — for the admin's "ดูสิทธิ์ในมุมผู้ใช้" page. */
+export function projectAccess(db: Database, user: User, project: Project): { visible: boolean; reason: string } {
+  if (!user.active) return { visible: false, reason: "ปิดบัญชี" };
+  if (user.role === "super_admin") return { visible: true, reason: "Super Admin เห็นทุกโครงการ" };
+  const role = projectRoleOf(project, user.id);
+  if (role) return { visible: true, reason: `เป็น${PROJECT_ROLE_LABEL[role]}ของโครงการ${role === "viewer" ? " — อ่านอย่างเดียว" : ""}` };
+  if (project.private) return { visible: false, reason: "โครงการส่วนตัว และไม่ได้เป็นสมาชิก" };
+  if (systemPermission(db.settings.permissions, user.role, "viewAllProjects")) return { visible: true, reason: "มีสิทธิ์ดูทุก Project — อ่านอย่างเดียว" };
+  return { visible: false, reason: "ไม่ได้เป็นสมาชิก" };
 }
 
 export function visibleProjects(db: Database, user: User | null) {
@@ -221,7 +244,7 @@ export function canReview(db: Database, user: User | null, task: Task) {
   if (!user?.active) return false;
   const project = db.projects.find((p) => p.id === task.projectId);
   if (!project?.boards.some((board) => board.id === task.boardId)) return false;
-  if (task.reviewerId === user.id && isMember(project, user.id)) return true;
+  if (task.reviewerId === user.id && takesPart(project, user.id)) return true;
   return can(db, user, "reviewClose", project, task.boardId);
 }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { can, deletedUserName, moveDeniedReason, moveKind, permissionsVersion, userDeleteBlocker } from "@/lib/parktalk/permissions";
+import { can, canViewProject, deletedUserName, projectAccess, moveDeniedReason, moveKind, permissionsVersion, userDeleteBlocker } from "@/lib/parktalk/permissions";
 import { createSeed, DEMO_PASSWORD } from "./fixtures";
 import {
   assignTask,
@@ -308,6 +308,30 @@ describe("audit regressions", () => {
     expect(task(state, "PT-7")).toMatchObject({ assigneeId: null, status: "review" }); // handed in work keeps its stage
   });
 
+  it("drops the favourite and pending mail about a project the removed member can no longer see", () => {
+    const state = createSeed();
+    const u6 = state.users.find((user) => user.id === "U6")!;
+    u6.favoriteProjectIds = ["P1"];
+    const mail = (id: string, taskId: string, status: "sent" | "queued") => ({ id, to: u6.email, toUserId: "U6", subject: "s",
+      body: `x\n\nเปิดงาน: /tasks/${taskId}\n\n— ParkTalk`, createdAt: "", status, sentAt: null });
+    state.emails.push(mail("E-q", "PT-8", "queued"), mail("E-s", "PT-9", "sent"));
+    state.notifications.push({ id: "N-x", userId: "U6", type: "assigned", title: "t", body: "b", taskId: "PT-8", createdAt: "", read: false } as never);
+    as(state, "U2").removeMember("P1", "U6");
+    expect(u6.favoriteProjectIds).toEqual([]);
+    expect(state.notifications.some((n) => n.id === "N-x")).toBe(false);
+    expect(state.emails.map((e) => e.id)).not.toContain("E-q");
+    expect(state.emails.map((e) => e.id)).toContain("E-s"); // sent mail stays as a record
+  });
+
+  it("keeps what a removed member can still see through viewAllProjects", () => {
+    const state = createSeed();
+    state.settings.permissions.developer.viewAllProjects = true;
+    const u6 = state.users.find((user) => user.id === "U6")!;
+    u6.favoriteProjectIds = ["P1"];
+    as(state, "U2").removeMember("P1", "U6");
+    expect(u6.favoriteProjectIds).toEqual(["P1"]);
+  });
+
   it("refuses to assign work to a deactivated member", () => {
     const state = createSeed();
     state.users.find((user) => user.id === "U5")!.active = false;
@@ -579,5 +603,63 @@ describe("permissions v2 — project roles, guards and the system matrix", () =>
     expect(() => lead.createProject({ name: "x", key: "XX", description: "", ownerId: "U2" })).toThrow();
     as(state, "U1").setPermissions([{ role: "team_leader", action: "createProject", value: true }], version);
     expect(lead.createProject({ name: "x", key: "XX", description: "", ownerId: "U2" }).key).toBe("XX");
+  });
+});
+
+describe("permissions v3 — viewers and private projects", () => {
+  const creds = { hash: (value: string) => value, verify: (value: string, hash: string) => value === hash };
+  const as = (state: ReturnType<typeof createSeed>, userId: string) => createActions(state, userId, creds);
+  const user = (state: ReturnType<typeof createSeed>, id: string) => state.users.find((u) => u.id === id)!;
+  const project = (state: ReturnType<typeof createSeed>, id: string) => state.projects.find((p) => p.id === id)!;
+
+  it("lets a viewer read the project but take no part in its work", () => {
+    const state = createSeed();
+    as(state, "U3").setMemberRole("P1", "U6", "viewer"); // a leader may hand out viewer
+    const viewer = as(state, "U6");
+    expect(canViewProject(state, user(state, "U6"), project(state, "P1"))).toBe(true);
+    expect(can(state, user(state, "U6"), "createTask", project(state, "P1"))).toBe(false);
+    expect(() => viewer.addComment("PT-1", "สวัสดี")).toThrow("ผู้ชม");
+    expect(() => viewer.moveTask("PT-1", "in_progress")).toThrow();
+    expect(() => as(state, "U3").assignTask("PT-3", "U6", "")).toThrow("สมาชิก");
+    expect(() => as(state, "U3").updateTask("PT-1", { reviewerId: "U6" })).toThrow();
+  });
+
+  it("frees the work of someone made a viewer", () => {
+    const state = createSeed();
+    as(state, "U3").updateTask("PT-1", { reviewerId: "U6" });
+    as(state, "U2").setMemberRole("P1", "U6", "viewer");
+    expect(state.tasks.find((t) => t.id === "PT-1")!.reviewerId).toBeNull();
+    expect(state.tasks.filter((t) => t.projectId === "P1" && t.status !== "done" && t.assigneeId === "U6")).toEqual([]);
+  });
+
+  it("never makes the owner a viewer", () => {
+    const state = createSeed();
+    expect(() => as(state, "U1").setMemberRole("P1", "U2", "viewer")).toThrow("เจ้าของ");
+  });
+
+  it("hides a private project from 'ดูทุก Project' but not from its members or Super Admin", () => {
+    const state = createSeed();
+    state.settings.permissions.developer.viewAllProjects = true;
+    const outsider = user(state, "U6"); // not in P2
+    outsider.favoriteProjectIds = ["P2"];
+    expect(canViewProject(state, outsider, project(state, "P2"))).toBe(true);
+    expect(() => as(state, "U4").updateProject("P2", { private: true })).toThrow(); // a plain member may not
+    as(state, "U2").updateProject("P2", { private: true });
+    expect(canViewProject(state, outsider, project(state, "P2"))).toBe(false);
+    expect(outsider.favoriteProjectIds).toEqual([]);
+    expect(canViewProject(state, user(state, "U4"), project(state, "P2"))).toBe(true);
+    expect(canViewProject(state, user(state, "U1"), project(state, "P2"))).toBe(true);
+  });
+
+  it("explains, for the admin's view-as page, why a project is or is not seen", () => {
+    const state = createSeed();
+    state.settings.permissions.developer.viewAllProjects = true;
+    expect(projectAccess(state, user(state, "U1"), project(state, "P2")).reason).toMatch("Super Admin");
+    expect(projectAccess(state, user(state, "U4"), project(state, "P2"))).toMatchObject({ visible: true, reason: expect.stringContaining("สมาชิก") });
+    expect(projectAccess(state, user(state, "U6"), project(state, "P2"))).toMatchObject({ visible: true, reason: expect.stringContaining("ดูทุก Project") });
+    project(state, "P2").private = true;
+    expect(projectAccess(state, user(state, "U6"), project(state, "P2"))).toMatchObject({ visible: false, reason: expect.stringContaining("ส่วนตัว") });
+    // the page and the rule it explains never disagree
+    for (const u of state.users) for (const p of state.projects) expect(projectAccess(state, u, p).visible).toBe(canViewProject(state, u, p) && u.active);
   });
 });

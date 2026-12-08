@@ -21,6 +21,7 @@
 รัน `backend/database/add-board-lists.sql` เพื่อเพิ่มลิสต์กำหนดเองในบอร์ดเดิม
 รัน `backend/database/add-project-list-colors.sql` บนฐานข้อมูลเดิมก่อนเริ่ม backend รุ่นที่รองรับสีลิสต์
 รัน `backend/database/permissions-v2.sql` บนฐานข้อมูลเดิม (สำรองก่อน) ก่อนเริ่ม backend รุ่นที่ใช้สิทธิ์ตามบทบาทในโครงการ — สคริปต์แสดงรายชื่อที่ได้รับผลก่อน ยกระดับ Team Leader ที่เป็นสมาชิกเป็นหัวหน้าทีม และรันซ้ำได้
+รัน `backend/database/permissions-v3.sql` บนฐานข้อมูลเดิมก่อนเริ่ม backend รุ่นที่มีบทบาทผู้ชมและโครงการส่วนตัว — เพิ่มค่า viewer และคอลัมน์ is_private (ทุกโครงการเดิมยังไม่เป็นส่วนตัว) และรันซ้ำได้
 
 สำหรับ deployment ให้ตั้ง reverse proxy ของ frontend ให้ส่ง `/api` ไปที่ backend หากแยก origin ให้ตั้ง `VITE_API_BASE_URL` (รวม `/api`) ก่อน build และเพิ่ม origin ของ frontend ใน `CORS_ORIGINS` ฝั่ง backend
 ตั้ง `TRUST_PROXY` (จำนวนชั้นของ proxy เช่น `1`) เมื่อ backend อยู่หลัง reverse proxy เพื่อให้การจำกัดจำนวนครั้งเข้าสู่ระบบแยกตามผู้ใช้แต่ละเครื่อง ไม่ใช่นับรวมทั้งองค์กร

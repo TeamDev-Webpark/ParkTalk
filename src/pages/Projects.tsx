@@ -228,7 +228,7 @@ function ManageProjectDialog({ projectId, onClose }: { projectId: string | null;
       <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>สมาชิกและบอร์ด · {project.name}</DialogTitle>
-          <DialogDescription>พนักงานหนึ่งคนอยู่ได้หลายโครงการ — ถอดสมาชิกแล้วงานที่ค้างจะกลับเป็น "ยังไม่มอบหมาย"</DialogDescription>
+          <DialogDescription>พนักงานหนึ่งคนอยู่ได้หลายโครงการ — ผู้ชมอ่านได้อย่างเดียว · ถอดสมาชิกหรือเปลี่ยนเป็นผู้ชมแล้ว งานที่ค้างจะกลับเป็น "ยังไม่มอบหมาย"</DialogDescription>
         </DialogHeader>
         <ul className="divide-y">
           {project.members.map((m) => {
@@ -348,6 +348,7 @@ function ProjectDetailsForm({ projectId }: { projectId: string }) {
     endDate: project.endDate?.slice(0, 10) ?? "",
     ownerId: project.ownerId,
     archived: project.archived,
+    private: project.private ?? false,
   });
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -368,6 +369,7 @@ function ProjectDetailsForm({ projectId }: { projectId: string }) {
         endDate: form.endDate || null,
         ...(form.ownerId !== project.ownerId ? { ownerId: form.ownerId } : {}),
         archived: form.archived,
+        private: form.private,
       }), "บันทึกข้อมูลโครงการแล้ว");
     } finally {
       setSaving(false);
@@ -407,6 +409,10 @@ function ProjectDetailsForm({ projectId }: { projectId: string }) {
       <label className="flex items-center gap-2 text-sm">
         <Switch checked={form.archived} onCheckedChange={(v) => set("archived", v)} aria-label="เก็บโครงการถาวร" />
         เก็บถาวร (ซ่อนจากการสร้างงานใหม่)
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <Switch checked={form.private} onCheckedChange={(v) => set("private", v)} aria-label="โครงการส่วนตัว" />
+        ส่วนตัว (เห็นเฉพาะสมาชิกโครงการและ Super Admin)
       </label>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" disabled={!changed || saving} onClick={() => setForm(initial())}>คืนค่า</Button>
