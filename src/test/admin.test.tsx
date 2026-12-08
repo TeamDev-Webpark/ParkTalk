@@ -309,18 +309,18 @@ it("saves system permissions only after a review, and refuses a stale save", asy
   expect(backend.getDb().settings.permissions.team_leader.viewAllProjects).toBe(false); // only in the draft
   expect(screen.getByRole("status")).toHaveTextContent("ยังไม่บันทึก 1 รายการ");
 
-  fireEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+  fireEvent.click(screen.getByRole("button", { name: "บันทึก (1)" }));
   const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByText(/ผู้ใช้ 1 คนจะได้สิทธิ์นี้/)).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "ยืนยันบันทึก" }));
   await waitFor(() => expect(backend.getDb().settings.permissions.team_leader.viewAllProjects).toBe(true));
   expect(backend.getDb().auditLogs[0].detail).toBe("team_leader · viewAllProjects: ไม่อนุญาต → อนุญาต");
-  await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(""));
 
   // Another admin saves meanwhile; this page's next save is refused and nothing is written.
   fireEvent.click(screen.getByRole("checkbox", { name: "Developer · สร้าง Project" }));
   backend.getDb().settings.permissions.project_manager.viewAllProjects = true;
-  fireEvent.click(screen.getByRole("button", { name: "บันทึก" }));
+  fireEvent.click(screen.getByRole("button", { name: "บันทึก (1)" }));
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "ยืนยันบันทึก" }));
   expect(await screen.findByText(/มีผู้อื่นแก้สิทธิ์ไปก่อนแล้ว/)).toBeInTheDocument();
   expect(backend.getDb().settings.permissions.developer.createProject).toBe(false);

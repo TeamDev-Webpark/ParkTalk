@@ -77,10 +77,11 @@ export default function AdminPermissions() {
       subtitle="สิทธิ์ของบัญชีที่ไม่ขึ้นกับโครงการ — สิ่งที่ทำได้ในโครงการตั้งตามบทบาทในโครงการที่หน้าโครงการ และสิทธิ์การ์ดตั้งที่เมนูของแต่ละบอร์ด"
       actions={
         <>
-          {dirty && <span className="text-sm text-muted-foreground" role="status">ยังไม่บันทึก {changes.length} รายการ</span>}
+          {/* The count rides in the button, so the header does not reflow while editing. */}
+          <span className="sr-only" role="status">{dirty ? `ยังไม่บันทึก ${changes.length} รายการ` : ""}</span>
           <Button size="sm" variant="outline" onClick={resetDefaults}><RotateCcw className="h-4 w-4" /> ใช้ค่าเริ่มต้น</Button>
           <Button size="sm" variant="outline" disabled={!dirty} onClick={discard}>ยกเลิก</Button>
-          <Button size="sm" disabled={!dirty} onClick={() => setReviewing(true)}>บันทึก</Button>
+          <Button size="sm" disabled={!dirty} onClick={() => setReviewing(true)}>{dirty ? `บันทึก (${changes.length})` : "บันทึก"}</Button>
         </>
       }
     >
