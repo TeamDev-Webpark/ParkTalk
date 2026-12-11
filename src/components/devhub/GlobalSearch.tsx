@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { FolderKanban, SquareKanban, User as UserIcon } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { STATUS_LABEL } from "@/lib/parktalk/constants";
-import { visibleProjects } from "@/lib/parktalk/permissions";
-import { useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { STATUS_LABEL } from "@/lib/devhub/constants";
+import { visibleProjects } from "@/lib/devhub/permissions";
+import { useCurrentUser, useDb } from "@/lib/devhub/store";
 
 /** Ctrl K palette: cards, projects and members the user can see. */
 export function GlobalSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {

@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowUp, ChevronDown, Clock, Minus, AlarmClock, CheckCircle2 } from "lucide-react";
-import { PRIORITY_LABEL, STATUS_LABEL, TIME_STATUS_LABEL } from "@/lib/parktalk/constants";
-import type { Priority, TaskStatus, TimeStatus } from "@/lib/parktalk/types";
+import { PRIORITY_LABEL, STATUS_LABEL, TIME_STATUS_LABEL } from "@/lib/devhub/constants";
+import type { Priority, TaskStatus, TimeStatus } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 const PRIORITY_ICON: Record<Priority, typeof AlertTriangle> = {

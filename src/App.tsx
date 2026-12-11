@@ -3,10 +3,10 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "rea
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
-import AdminLayout from "./components/parktalk/AdminLayout";
-import { refreshWorkspace, restoreSession, useCurrentUser, useDb, useSessionLoading } from "./lib/parktalk/store";
-import { can } from "./lib/parktalk/permissions";
-import { AppThemeContext, type AppTheme } from "./lib/parktalk/theme";
+import AdminLayout from "./components/devhub/AdminLayout";
+import { refreshWorkspace, restoreSession, useCurrentUser, useDb, useSessionLoading } from "./lib/devhub/store";
+import { can } from "./lib/devhub/permissions";
+import { AppThemeContext, type AppTheme } from "./lib/devhub/theme";
 import Login from "./pages/Login.tsx";
 import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard.tsx";

@@ -291,7 +291,7 @@ model audit_logs {
 
 model system_settings {
   id                   Int      @id @default(1)
-  company_name         String   @default("ParkTalk Co., Ltd.") @db.VarChar(150)
+  company_name         String   @default("Devhub") @db.VarChar(150)
   email_domain         String   @default("parktalk.co") @db.VarChar(100)
   reminder_hours       Int[]    @default([24, 48])
   overdue_repeat_hours Int      @default(24)

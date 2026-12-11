@@ -1,8 +1,8 @@
-import { DEFAULT_PERMISSIONS } from "@/lib/parktalk/constants";
-import type { Database, Task, User } from "@/lib/parktalk/types";
+import { DEFAULT_PERMISSIONS } from "@/lib/devhub/constants";
+import type { Database, Task, User } from "@/lib/devhub/types";
 
 /** Demo password for every seeded account (mock data only). */
-export const DEMO_PASSWORD = "parktalk123";
+export const DEMO_PASSWORD = "devhub123";
 
 const H = 3600_000;
 const D = 24 * H;
@@ -81,8 +81,8 @@ export function createSeed(now = Date.now()): Database {
     base({ id: "PT-16", title: "งานเชื่อมต่อระบบ HR (ถัดไป)", description: "รอข้อมูล requirement จากทีม HR", labels: ["uiux"], status: "standby", dueDate: iso(now + 14 * D), checklist: checks(3, 0) }),
     base({ id: "PT-17", title: "พัฒนา API เชื่อมระบบบัญชีการเงิน", description: "รอการยืนยัน spec จากทีมบัญชี", labels: ["frontend"], status: "standby", openForClaim: true, boardId: "B2", dueDate: iso(now + 21 * D), checklist: checks(4, 0) }),
     // Documents
-    base({ id: "PT-18", title: "คู่มือการพัฒนาระบบ (ParkTalk Dev Guide)", description: "มาตรฐานการพัฒนา, Coding Guideline และการ Deploy", labels: ["docs"], status: "documents", reviewerId: null, dueDate: iso(now + 60 * D), attachments: [{ id: "F1", name: "ParkTalk Dev Guide v1.3", url: "https://example.com/parktalk-dev-guide", addedBy: "U3", addedAt: iso(now - 9 * D) }] }),
-    base({ id: "PT-19", title: "สไลด์สรุปสถาปัตยกรรมระบบ", description: "สไลด์สำหรับ onboarding ทีมใหม่", labels: ["docs"], status: "documents", reviewerId: null, dueDate: iso(now + 60 * D), attachments: [{ id: "F2", name: "ParkTalk Architecture.png", url: "/samples/parktalk-architecture.svg", addedBy: "U3", addedAt: iso(now - 6 * D) }] }),
+    base({ id: "PT-18", title: "คู่มือการพัฒนาระบบ (Devhub Dev Guide)", description: "มาตรฐานการพัฒนา, Coding Guideline และการ Deploy", labels: ["docs"], status: "documents", reviewerId: null, dueDate: iso(now + 60 * D), attachments: [{ id: "F1", name: "Devhub Dev Guide v1.3", url: "https://example.com/devhub-dev-guide", addedBy: "U3", addedAt: iso(now - 9 * D) }] }),
+    base({ id: "PT-19", title: "สไลด์สรุปสถาปัตยกรรมระบบ", description: "สไลด์สำหรับ onboarding ทีมใหม่", labels: ["docs"], status: "documents", reviewerId: null, dueDate: iso(now + 60 * D), attachments: [{ id: "F2", name: "Devhub Architecture.png", url: "/samples/parktalk-architecture.svg", addedBy: "U3", addedAt: iso(now - 6 * D) }] }),
     base({ id: "PT-21", title: "Mockup หน้าจอเวอร์ชันใหม่", description: "ต้นแบบ UI สำหรับเวอร์ชัน 2.5", labels: ["uiux"], status: "documents", reviewerId: null, dueDate: iso(now + 60 * D), attachments: [
       { id: "F3", name: "Dashboard mockup.png", url: "/samples/dashboard-mockup.svg", addedBy: "U4", addedAt: iso(now - 3 * D) },
       { id: "F4", name: "Board mockup.fig", url: "https://example.com/board-mockup", addedBy: "U4", addedAt: iso(now - 3 * D) },
@@ -143,7 +143,7 @@ export function createSeed(now = Date.now()): Database {
     emails: [],
     auditLogs: [],
     settings: {
-      companyName: "ParkTalk Co., Ltd.",
+      companyName: "Devhub",
       emailDomain: "parktalk.co",
       reminderHours: [24],
       overdueRepeatHours: 24,

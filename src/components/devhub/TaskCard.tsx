@@ -1,9 +1,9 @@
 import { AlertTriangle, CheckCircle2, CheckSquare, Clock, Flame, GripVertical, Hand, MessageSquare, Paperclip, RotateCcw } from "lucide-react";
 import { UserAvatar } from "./UserAvatar";
 import { AttachmentThumbnail } from "./AttachmentPreview";
-import { labelOf } from "@/lib/parktalk/constants";
-import { fmtShort, relativeDue, timeStatus } from "@/lib/parktalk/time";
-import type { Database, Task, User } from "@/lib/parktalk/types";
+import { labelOf } from "@/lib/devhub/constants";
+import { fmtShort, relativeDue, timeStatus } from "@/lib/devhub/time";
+import type { Database, Task, User } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i;

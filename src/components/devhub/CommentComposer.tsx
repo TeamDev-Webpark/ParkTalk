@@ -3,9 +3,9 @@ import { AtSign, Bold, CircleHelp, Code2, Heading, Italic, Link2, List, ListOrde
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "./UserAvatar";
-import type { User } from "@/lib/parktalk/types";
-import { MAX_ATTACHMENT_BYTES } from "@/lib/parktalk/constants";
-import { run } from "@/lib/parktalk/run";
+import type { User } from "@/lib/devhub/types";
+import { MAX_ATTACHMENT_BYTES } from "@/lib/devhub/constants";
+import { run } from "@/lib/devhub/run";
 
 const highlight = "rounded bg-primary/20 box-decoration-clone";
 

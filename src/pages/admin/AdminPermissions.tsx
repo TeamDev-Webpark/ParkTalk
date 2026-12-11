@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Lock, RotateCcw } from "lucide-react";
-import { AdminPage } from "@/components/parktalk/AdminPage";
+import { AdminPage } from "@/components/devhub/AdminPage";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ACTION_LABEL, CONFIGURABLE_ROLES, DEFAULT_PERMISSIONS, ROLE_LABEL, SYSTEM_ACTIONS, SYSTEM_ACTION_HINT } from "@/lib/parktalk/constants";
-import { lockedSystemPermission, permissionsVersion, systemPermission } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
-import { setPermissions, useDb } from "@/lib/parktalk/store";
-import type { Role, Settings, SystemAction } from "@/lib/parktalk/types";
+import { ACTION_LABEL, CONFIGURABLE_ROLES, DEFAULT_PERMISSIONS, ROLE_LABEL, SYSTEM_ACTIONS, SYSTEM_ACTION_HINT } from "@/lib/devhub/constants";
+import { lockedSystemPermission, permissionsVersion, systemPermission } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
+import { setPermissions, useDb } from "@/lib/devhub/store";
+import type { Role, Settings, SystemAction } from "@/lib/devhub/types";
 
 type Matrix = Record<Role, Record<SystemAction, boolean>>;
 type Change = { role: Role; action: SystemAction; value: boolean };

@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
 /** WEBPARK "W" mark (transparent PNG). */
-export function ParkTalkLogo({ className }: { className?: string }) {
+export function DevhubLogo({ className }: { className?: string }) {
   return <img src="/brand/webpark-mark.png" alt="" aria-hidden className={cn("h-8 w-8 object-contain shrink-0", className)} draggable={false} />;
 }
 

@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
-import { ACTIONS, DEFAULT_PERMISSIONS } from "../../../src/lib/parktalk/constants.js";
-import type { Database, Role } from "../../../src/lib/parktalk/types.js";
+import { ACTIONS, DEFAULT_PERMISSIONS } from "../../../src/lib/devhub/constants.js";
+import type { Database, Role } from "../../../src/lib/devhub/types.js";
 
 type Row = Record<string, unknown>;
 type Delegate = {

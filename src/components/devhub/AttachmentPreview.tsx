@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { requestFile } from "@/lib/parktalk/api";
-import type { Attachment } from "@/lib/parktalk/types";
-import { IMAGE_ATTACHMENT_EXTENSION } from "@/lib/parktalk/constants";
+import { requestFile } from "@/lib/devhub/api";
+import type { Attachment } from "@/lib/devhub/types";
+import { IMAGE_ATTACHMENT_EXTENSION } from "@/lib/devhub/constants";
 
 export function AttachmentThumbnail({ attachment, cover = false }: { attachment: Attachment; cover?: boolean }) {
   const [source, setSource] = useState<string | null>(null);

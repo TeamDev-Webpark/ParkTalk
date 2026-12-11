@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { checkBackendHealth } from "@/lib/parktalk/api";
+import { checkBackendHealth } from "@/lib/devhub/api";
 
 export function useBackendStatus() {
   const [isOnline, setIsOnline] = useState<boolean | null>(null);

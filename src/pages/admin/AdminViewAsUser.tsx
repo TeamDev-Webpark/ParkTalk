@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { AdminPage } from "@/components/parktalk/AdminPage";
-import { EmptyState } from "@/components/parktalk/EmptyState";
+import { AdminPage } from "@/components/devhub/AdminPage";
+import { EmptyState } from "@/components/devhub/EmptyState";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ACTION_LABEL, PROJECT_ACTION_LABEL, PROJECT_ACTIONS, ROLE_LABEL } from "@/lib/parktalk/constants";
-import { BOARD_ACTIONS, can, canInProject, projectAccess } from "@/lib/parktalk/permissions";
-import { useDb } from "@/lib/parktalk/store";
-import type { Project, User } from "@/lib/parktalk/types";
+import { ACTION_LABEL, PROJECT_ACTION_LABEL, PROJECT_ACTIONS, ROLE_LABEL } from "@/lib/devhub/constants";
+import { BOARD_ACTIONS, can, canInProject, projectAccess } from "@/lib/devhub/permissions";
+import { useDb } from "@/lib/devhub/store";
+import type { Project, User } from "@/lib/devhub/types";
 
 const allowed = (value: boolean) => (value ? "อนุญาต" : "ไม่อนุญาต");
 

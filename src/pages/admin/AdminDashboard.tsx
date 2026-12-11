@@ -1,12 +1,12 @@
 import { ArrowUpRight, BellRing, ClipboardList, FolderKanban, History, Settings, ShieldCheck, UserSearch, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
-import { AdminPage } from "@/components/parktalk/AdminPage";
+import { AdminPage } from "@/components/devhub/AdminPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useBackendStatus } from "@/hooks/use-backend";
-import { ROLE_LABEL, ROLES } from "@/lib/parktalk/constants";
-import { useDb } from "@/lib/parktalk/store";
-import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
+import { ROLE_LABEL, ROLES } from "@/lib/devhub/constants";
+import { useDb } from "@/lib/devhub/store";
+import { fmtDateTime, timeStatus } from "@/lib/devhub/time";
 
 const managementLinks = [
   { to: "/admin/users", label: "จัดการผู้ใช้", description: "สร้างบัญชี เปลี่ยนบทบาท และจัดการสถานะ", icon: UsersRound },

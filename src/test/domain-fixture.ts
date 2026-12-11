@@ -1,4 +1,4 @@
-import { createActions } from "@/lib/parktalk/domain";
+import { createActions } from "@/lib/devhub/domain";
 import { createSeed } from "./fixtures";
 
 let db = createSeed();

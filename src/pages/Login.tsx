@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { BellRing, CalendarDays, KanbanSquare, ShieldCheck } from "lucide-react";
-import { WebparkLogo } from "@/components/parktalk/ParkTalkLogo";
-import { ThemeToggle } from "@/components/parktalk/ThemeToggle";
+import { WebparkLogo } from "@/components/devhub/DevhubLogo";
+import { ThemeToggle } from "@/components/devhub/ThemeToggle";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { login, restoreSession, useCurrentUser, useDb, useSessionLoading, useSessionError } from "@/lib/parktalk/store";
-import { useAppTheme } from "@/lib/parktalk/theme";
+import { login, restoreSession, useCurrentUser, useDb, useSessionLoading, useSessionError } from "@/lib/devhub/store";
+import { useAppTheme } from "@/lib/devhub/theme";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -52,7 +52,7 @@ export default function Login() {
           <WebparkLogo onDark={theme === "dark"} className="h-12" />
           <span className="h-10 w-px bg-foreground/25" aria-hidden />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">ParkTalk</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Devhub</h1>
             <p className="text-xs uppercase tracking-[0.25em] text-foreground/75">Dev Team Workspace</p>
           </div>
         </div>
@@ -80,7 +80,7 @@ export default function Login() {
           <div className="lg:hidden flex items-center gap-3">
             <WebparkLogo onDark={theme === "dark"} className="h-8" />
             <span className="h-7 w-px bg-foreground/25" aria-hidden />
-            <h1 className="text-xl font-bold">ParkTalk</h1>
+            <h1 className="text-xl font-bold">Devhub</h1>
           </div>
           <div>
             <h2 className="text-3xl font-bold">เข้าสู่ระบบ</h2>

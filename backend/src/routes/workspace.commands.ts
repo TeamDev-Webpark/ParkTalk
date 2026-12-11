@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { LIST_COLOR_PATTERN } from "../../../src/lib/parktalk/constants.js";
-import type { createActions } from "../../../src/lib/parktalk/domain.js";
+import { LIST_COLOR_PATTERN } from "../../../src/lib/devhub/constants.js";
+import type { createActions } from "../../../src/lib/devhub/domain.js";
 
 const id = z.string().min(1).max(36);
 const title = z.string().trim().min(1).max(255);

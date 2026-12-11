@@ -3,11 +3,11 @@ import bcrypt from "bcryptjs";
 import { prisma } from "./lib/prisma.js";
 
 async function main() {
-  const email = process.env.PARKTALK_ADMIN_EMAIL?.trim().toLowerCase();
-  const name = process.env.PARKTALK_ADMIN_NAME?.trim();
-  const password = process.env.PARKTALK_ADMIN_PASSWORD;
+  const email = (process.env.DEVHUB_ADMIN_EMAIL ?? process.env.PARKTALK_ADMIN_EMAIL)?.trim().toLowerCase();
+  const name = (process.env.DEVHUB_ADMIN_NAME ?? process.env.PARKTALK_ADMIN_NAME)?.trim();
+  const password = process.env.DEVHUB_ADMIN_PASSWORD ?? process.env.PARKTALK_ADMIN_PASSWORD;
   if (!email || !name || name.length > 150 || !password || password.length < 12 || Buffer.byteLength(password) > 72) {
-    throw new Error("Set PARKTALK_ADMIN_EMAIL, PARKTALK_ADMIN_NAME and a password of 12 characters or more (72 bytes max).");
+    throw new Error("Set DEVHUB_ADMIN_EMAIL, DEVHUB_ADMIN_NAME and DEVHUB_ADMIN_PASSWORD (at least 12 characters and at most 72 bytes).");
   }
   const settings = await prisma.system_settings.findUniqueOrThrow({ where: { id: 1 } });
   if (!email.endsWith(`@${settings.email_domain}`) || !/^[^@\s]+@[^@\s]+$/.test(email) || email.length > 255) {

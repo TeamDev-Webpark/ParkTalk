@@ -1,8 +1,8 @@
-# แผนปรับปรุงระบบสิทธิ์ (Permissions) — ParkTalk
+# แผนปรับปรุงระบบสิทธิ์ (Permissions) — Devhub
 
 > สถานะ: **เฟส 1–3 ทำแล้ว (ยังไม่ commit)** · D1–D7 ใช้ตามข้อเสนอ · เฟส 4 รอผลทดสอบเฟส 1–3
 > วันที่: 2026-12-07
-> ขอบเขต: หน้า "สิทธิ์ระดับระบบ" (`src/pages/admin/AdminPermissions.tsx`), ตรรกะสิทธิ์ (`src/lib/parktalk/permissions.ts`, `src/lib/parktalk/domain.ts`), คำสั่งฝั่ง backend (`backend/src/routes/workspace.commands.ts`)
+> ขอบเขต: หน้า "สิทธิ์ระดับระบบ" (`src/pages/admin/AdminPermissions.tsx`), ตรรกะสิทธิ์ (`src/lib/devhub/permissions.ts`, `src/lib/devhub/domain.ts`), คำสั่งฝั่ง backend (`backend/src/routes/workspace.commands.ts`)
 
 ---
 
@@ -118,7 +118,7 @@
    - ห้ามเปลี่ยนบทบาทเจ้าของโครงการ (ต้องโอนเจ้าของก่อน)
    - ห้ามทำให้โครงการเหลือ Manager 0 คน
 4. `boardPermission`: ถ้าไม่มีค่าในบอร์ด → `false` (ไม่ใช้ค่าเริ่มต้น) + migration เติมค่าเริ่มต้นลงบอร์ดเดิมให้ครบทุก action ครั้งเดียว
-5. เทสต์: เพิ่มใน `src/test/parktalk.test.ts` ทุกกรณีในหัวข้อ 5 ที่เกี่ยวกับเฟสนี้
+5. เทสต์: เพิ่มใน `src/test/devhub.test.ts` ทุกกรณีในหัวข้อ 5 ที่เกี่ยวกับเฟสนี้
 
 ### เฟส 2 — ย้ายสิทธิ์ในโครงการไปชั้นที่ 2 (โมเดลเป้าหมาย)
 1. `createBoard`, `inviteMember` → ตัดสินจากบทบาทในโครงการ (ตารางข้อ 3.2) แทนบทบาทบัญชี

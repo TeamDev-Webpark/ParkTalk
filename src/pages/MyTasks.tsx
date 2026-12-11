@@ -1,18 +1,18 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Hand, Plus, Search } from "lucide-react";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { EmptyState } from "@/components/parktalk/EmptyState";
-import { TaskCard } from "@/components/parktalk/TaskCard";
-import { TaskFormDialog } from "@/components/parktalk/TaskFormDialog";
+import AppLayout from "@/components/devhub/AppLayout";
+import { EmptyState } from "@/components/devhub/EmptyState";
+import { TaskCard } from "@/components/devhub/TaskCard";
+import { TaskFormDialog } from "@/components/devhub/TaskFormDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { can, visibleProjects } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
-import { claimTask, useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { timeStatus } from "@/lib/parktalk/time";
-import type { Task } from "@/lib/parktalk/types";
+import { can, visibleProjects } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
+import { claimTask, useCurrentUser, useDb } from "@/lib/devhub/store";
+import { timeStatus } from "@/lib/devhub/time";
+import type { Task } from "@/lib/devhub/types";
 
 export default function MyTasks() {
   const db = useDb();

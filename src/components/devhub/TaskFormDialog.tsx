@@ -6,13 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CREATABLE_STATUSES, LABELS, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL } from "@/lib/parktalk/constants";
+import { CREATABLE_STATUSES, LABELS, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL } from "@/lib/devhub/constants";
 import { cn } from "@/lib/utils";
-import { can, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
-import { createTask, useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { fromLocalInput, toLocalInput } from "@/lib/parktalk/time";
-import type { Priority, Recurrence, Task, TaskStatus } from "@/lib/parktalk/types";
+import { can, visibleProjects, workingMembers } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
+import { createTask, useCurrentUser, useDb } from "@/lib/devhub/store";
+import { fromLocalInput, toLocalInput } from "@/lib/devhub/time";
+import type { Priority, Recurrence, Task, TaskStatus } from "@/lib/devhub/types";
 
 const NONE = "__none__";
 

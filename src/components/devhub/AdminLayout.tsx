@@ -3,9 +3,9 @@ import { ClipboardList, KanbanSquare, LayoutDashboard, LogOut, Menu, Settings, S
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { logout, useCurrentUser } from "@/lib/parktalk/store";
+import { logout, useCurrentUser } from "@/lib/devhub/store";
 import { cn } from "@/lib/utils";
-import { ParkTalkLogo } from "./ParkTalkLogo";
+import { DevhubLogo } from "./DevhubLogo";
 import { UserAvatar } from "./UserAvatar";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -73,10 +73,10 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh flex-col border-r bg-card lg:flex">
         <div className="flex items-center justify-between gap-2 border-b px-4 py-5">
-          <Link to="/admin" className="flex items-center gap-3" aria-label="ParkTalk ผู้ดูแลระบบ">
-            <ParkTalkLogo />
+          <Link to="/admin" className="flex items-center gap-3" aria-label="Devhub ผู้ดูแลระบบ">
+            <DevhubLogo />
             <div>
-              <p className="font-semibold">ParkTalk</p>
+              <p className="font-semibold">Devhub</p>
               <p className="text-xs text-muted-foreground">ผู้ดูแลระบบ</p>
             </div>
           </Link>
@@ -94,7 +94,7 @@ export default function AdminLayout() {
             </SheetTrigger>
             <SheetContent side="left" className="flex w-72 flex-col gap-0 p-0">
               <SheetHeader className="border-b px-5 py-4 text-left">
-                <SheetTitle>ParkTalk</SheetTitle>
+                <SheetTitle>Devhub</SheetTitle>
                 <SheetDescription>ผู้ดูแลระบบ</SheetDescription>
               </SheetHeader>
               {boardLink}
@@ -103,7 +103,7 @@ export default function AdminLayout() {
             </SheetContent>
           </Sheet>
           <Link to="/admin" className="flex items-center gap-2 text-sm font-semibold">
-            <ParkTalkLogo className="h-6 w-6" /> ParkTalk ผู้ดูแลระบบ
+            <DevhubLogo className="h-6 w-6" /> Devhub ผู้ดูแลระบบ
           </Link>
           <ThemeToggle className="ml-auto" />
         </header>

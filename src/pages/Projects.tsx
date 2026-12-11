@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CalendarRange, FolderKanban, Plus, Trash2, UserPlus, Users } from "lucide-react";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import AppLayout from "@/components/devhub/AppLayout";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,13 +12,13 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PROJECT_ROLE_LABEL, ROLE_LABEL } from "@/lib/parktalk/constants";
-import { assignableProjectRoles, can, canDeleteProject, canInProject, projectRoleCeiling, outranks, visibleProjects } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
-import { addMember, createProject, deleteBoard, deleteProject, removeMember, setMemberRole, updateProject, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { PROJECT_ROLE_LABEL, ROLE_LABEL } from "@/lib/devhub/constants";
+import { assignableProjectRoles, can, canDeleteProject, canInProject, projectRoleCeiling, outranks, visibleProjects } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
+import { addMember, createProject, deleteBoard, deleteProject, removeMember, setMemberRole, updateProject, useCurrentUser, useDb } from "@/lib/devhub/store";
 import { Switch } from "@/components/ui/switch";
-import { fmtDate, timeStatus } from "@/lib/parktalk/time";
-import type { ProjectRole, User } from "@/lib/parktalk/types";
+import { fmtDate, timeStatus } from "@/lib/devhub/time";
+import type { ProjectRole, User } from "@/lib/devhub/types";
 
 export default function Projects() {
   const db = useDb();

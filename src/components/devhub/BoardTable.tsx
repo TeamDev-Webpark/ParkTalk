@@ -4,10 +4,10 @@ import { PriorityBadge, TimeBadge } from "./Badges";
 import { EmptyState } from "./EmptyState";
 import { UserAvatar } from "./UserAvatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PRIORITY_RANK, STATUS_LABEL, STATUS_ORDER, labelOf } from "@/lib/parktalk/constants";
-import { moveDeniedReason } from "@/lib/parktalk/permissions";
-import { fmtDateTime, fmtShort, relativeDue, timeStatus } from "@/lib/parktalk/time";
-import type { Database, Task, TaskStatus, User } from "@/lib/parktalk/types";
+import { PRIORITY_RANK, STATUS_LABEL, STATUS_ORDER, labelOf } from "@/lib/devhub/constants";
+import { moveDeniedReason } from "@/lib/devhub/permissions";
+import { fmtDateTime, fmtShort, relativeDue, timeStatus } from "@/lib/devhub/time";
+import type { Database, Task, TaskStatus, User } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 type Sort = "list" | "due" | "priority" | "updated";

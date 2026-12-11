@@ -1,4 +1,4 @@
-import { setFavoriteProject } from "@/lib/parktalk/store";
+import { setFavoriteProject } from "@/lib/devhub/store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -21,15 +21,15 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { BoardTable } from "@/components/parktalk/BoardTable";
-import { BoardTimeline } from "@/components/parktalk/BoardTimeline";
-import { EmptyState } from "@/components/parktalk/EmptyState";
-import { ReasonDialog } from "@/components/parktalk/ReasonDialog";
-import { BoardPermissionsDialog } from "@/components/parktalk/BoardPermissionsDialog";
-import { TaskCard } from "@/components/parktalk/TaskCard";
-import { TaskFormDialog } from "@/components/parktalk/TaskFormDialog";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import AppLayout from "@/components/devhub/AppLayout";
+import { BoardTable } from "@/components/devhub/BoardTable";
+import { BoardTimeline } from "@/components/devhub/BoardTimeline";
+import { EmptyState } from "@/components/devhub/EmptyState";
+import { ReasonDialog } from "@/components/devhub/ReasonDialog";
+import { BoardPermissionsDialog } from "@/components/devhub/BoardPermissionsDialog";
+import { TaskCard } from "@/components/devhub/TaskCard";
+import { TaskFormDialog } from "@/components/devhub/TaskFormDialog";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -60,15 +60,15 @@ import {
   STATUS_ORDER,
   STATUS_TH,
   TIME_STATUS_LABEL,
-} from "@/lib/parktalk/constants";
-import { can, canInProject, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
-import { claimTask, createBoard, createBoardList, createTask, deleteBoardList, moveTask, moveTaskToList, renameBoardList, reorderList, setListColor, useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { canEditTask } from "@/lib/parktalk/permissions";
-import { fmtDateTime, timeStatus } from "@/lib/parktalk/time";
-import type { Priority, Task, TaskStatus, TimeStatus } from "@/lib/parktalk/types";
-import { useCardDrag, type DropTarget } from "@/lib/parktalk/useCardDrag";
-import { useDragPan } from "@/lib/parktalk/useDragPan";
+} from "@/lib/devhub/constants";
+import { can, canInProject, canManageBoardPermissions, canViewProject, moveDeniedReason, moveKind, visibleProjects, workingMembers } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
+import { claimTask, createBoard, createBoardList, createTask, deleteBoardList, moveTask, moveTaskToList, renameBoardList, reorderList, setListColor, useCurrentUser, useDb } from "@/lib/devhub/store";
+import { canEditTask } from "@/lib/devhub/permissions";
+import { fmtDateTime, timeStatus } from "@/lib/devhub/time";
+import type { Priority, Task, TaskStatus, TimeStatus } from "@/lib/devhub/types";
+import { useCardDrag, type DropTarget } from "@/lib/devhub/useCardDrag";
+import { useDragPan } from "@/lib/devhub/useDragPan";
 import { cn } from "@/lib/utils";
 
 const ALL = "all";

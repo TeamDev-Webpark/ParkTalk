@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { CommentComposer } from "@/components/parktalk/CommentComposer";
-import { CommentMarkdown } from "@/components/parktalk/CommentMarkdown";
+import { CommentComposer } from "@/components/devhub/CommentComposer";
+import { CommentMarkdown } from "@/components/devhub/CommentMarkdown";
 import { createSeed } from "./fixtures";
 
 it("filters mention suggestions, inserts a full name at the caret, and submits the tag", async () => {

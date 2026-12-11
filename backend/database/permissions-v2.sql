@@ -3,7 +3,7 @@
 --
 -- Run once on an existing database, after a backup and before starting the
 -- backend version that ships this file:
---   psql -X -d ParkTalkDATA -f backend/database/permissions-v2.sql
+--   psql -X -d DevhubDATA -f backend/database/permissions-v2.sql
 --
 -- What it does
 --   1. Reports who is affected (read the output before it commits).

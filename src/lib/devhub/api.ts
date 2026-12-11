@@ -1,5 +1,5 @@
 /**
- * ParkTalk Backend API Client
+ * Devhub Backend API Client
  * Seamlessly connects React Frontend to Node.js/PostgreSQL Backend
  */
 

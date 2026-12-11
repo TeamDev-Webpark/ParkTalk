@@ -1,4 +1,4 @@
-# ParkTalk
+# Devhub
 
 ระบบวางแผนและมอบหมายงานภายในบริษัทสำหรับทีม Development (แนวคิด Kanban คล้าย Trello)
 พัฒนาต่อจากแนวทาง Technician Board / Dispatch / Notification ของระบบ FixFlow เดิม
@@ -7,14 +7,16 @@
 ## เริ่มใช้งาน
 
 1. ติดตั้งด้วย `npm install` และ `npm ci --prefix backend`
-2. สำหรับติดตั้งใหม่ รัน `psql -X -h localhost -p 5432 -U postgres -d postgres -f backend/database/install.sql` จากโฟลเดอร์หลัก สคริปต์จะสร้างฐาน `ParkTalkDATA` หากยังไม่มี แล้วใช้ `backend/database/schema.sql` เพิ่มตารางและการตั้งค่าเริ่มต้น
+2. สำหรับติดตั้งใหม่ รัน `psql -X -h localhost -p 5432 -U postgres -d postgres -f backend/database/install.sql` จากโฟลเดอร์หลัก สคริปต์จะสร้างฐาน `DevhubDATA` หากยังไม่มี แล้วใช้ `backend/database/schema.sql` เพิ่มตารางและการตั้งค่าเริ่มต้น
 3. คัดลอก `backend/.env.example` เป็น `backend/.env` แล้วตั้ง `DATABASE_URL` และ `JWT_SECRET` ขนาดอย่างน้อย 32 ไบต์
-4. หากยังไม่มี Super Admin ให้ตั้ง `PARKTALK_ADMIN_EMAIL`, `PARKTALK_ADMIN_NAME` และ `PARKTALK_ADMIN_PASSWORD` ชั่วคราวในสภาพแวดล้อมของคำสั่ง อีเมลต้องตรงกับโดเมนใน `system_settings.email_domain` แล้วรัน `npm run admin:bootstrap --prefix backend`
+4. หากยังไม่มี Super Admin ให้ตั้ง `DEVHUB_ADMIN_EMAIL`, `DEVHUB_ADMIN_NAME` และ `DEVHUB_ADMIN_PASSWORD` ชั่วคราวในสภาพแวดล้อมของคำสั่ง อีเมลต้องตรงกับโดเมนใน `system_settings.email_domain` แล้วรัน `npm run admin:bootstrap --prefix backend`
 5. เปิดสองเทอร์มินัล รัน `npm run server:dev` และ `npm run dev` จากโฟลเดอร์หลัก จากนั้นเปิด `https://localhost:8080`
 
-อ่าน [คู่มือการใช้งาน ParkTalk ฉบับ Word](docs/ParkTalk-User-Guide.docx) สำหรับขั้นตอนใช้งานและดูแลระบบ
+อ่าน [คู่มือการใช้งาน Devhub ฉบับ Word](docs/Devhub-User-Guide.docx) สำหรับขั้นตอนใช้งานและดูแลระบบ
 
 ตรวจสอบ `GET /api/health` ผ่าน URL ของ frontend หรือผ่าน API ที่ `http://127.0.0.1:5000/api/health` จะได้ HTTP 200 เมื่อเชื่อมต่อฐานข้อมูลและพบการตั้งค่าระบบ หรือ HTTP 503 เมื่อฐานข้อมูลใช้การไม่ได้
+
+เมื่ออัปเกรดระบบเดิม ใช้ `DATABASE_URL` ของฐานข้อมูลที่ใช้งานอยู่ แล้วรัน `psql -X -d ParkTalkDATA -f backend/database/rename-devhub.sql` โดยระบุชื่อฐานข้อมูลจริงแทน `ParkTalkDATA` หากใช้ชื่ออื่น สคริปต์จะเปลี่ยนชื่อบริษัทเดิมที่ระบบตั้งไว้เป็น Devhub และเก็บชื่อบริษัทที่ผู้ดูแลกำหนดเอง โดเมนอีเมล และบัญชีผู้ใช้ไว้
 
 สำหรับฐานข้อมูลเดิม ให้รัน `backend/database/add-attachment-files.sql` ก่อนเปิดอัปโหลดไฟล์ในงาน ระบบเก็บไฟล์ใน PostgreSQL และรองรับไฟล์ขนาดสูงสุด 10 MB ต่อไฟล์
 รัน `backend/database/add-task-covers.sql` เพื่อเปิดใช้งานภาพปกการ์ดบนบอร์ด
@@ -59,8 +61,8 @@
 
 ## โครงสร้าง
 
-- `src/lib/parktalk/store.ts` จัดการเซสชันและโหลดข้อมูลผ่าน `/api/workspace` คำสั่งแก้ไขใช้ `POST /api/workspace/actions/:name`
-- `src/lib/parktalk/domain.ts` และ `permissions.ts` กำหนดกฎงานและสิทธิ์ที่ backend ใช้ตรวจสอบก่อนบันทึก
+- `src/lib/devhub/store.ts` จัดการเซสชันและโหลดข้อมูลผ่าน `/api/workspace` คำสั่งแก้ไขใช้ `POST /api/workspace/actions/:name`
+- `src/lib/devhub/domain.ts` และ `permissions.ts` กำหนดกฎงานและสิทธิ์ที่ backend ใช้ตรวจสอบก่อนบันทึก
 - `backend/src/lib/workspace-db.ts` อ่านและเขียนข้อมูลตามตาราง PostgreSQL ภายในธุรกรรมเดียว
 - ตัวตรวจงานใกล้ครบกำหนดทำงานจาก backend ทุก 1 นาที อีเมลที่เปิดใช้งานจะเข้าคิวในฐานข้อมูลและต้องมีตัวส่ง SMTP เพื่อจัดส่งจริง
 

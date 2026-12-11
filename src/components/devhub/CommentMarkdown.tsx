@@ -1,8 +1,8 @@
 import { Fragment } from "react";
 import { CommentText } from "./CommentComposer";
-import { requestFile } from "@/lib/parktalk/api";
-import { run } from "@/lib/parktalk/run";
-import type { User } from "@/lib/parktalk/types";
+import { requestFile } from "@/lib/devhub/api";
+import { run } from "@/lib/devhub/run";
+import type { User } from "@/lib/devhub/types";
 
 const inline = /(\x60[^\x60\n]+\x60|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\]\n]+\]\((?:https?:\/\/[^\s)]+|\/workspace\/files\/[\w-]+)\))/g;
 

@@ -18,14 +18,14 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { AttachmentPreview, AttachmentThumbnail } from "@/components/parktalk/AttachmentPreview";
-import { CommentComposer } from "@/components/parktalk/CommentComposer";
-import { CommentMarkdown } from "@/components/parktalk/CommentMarkdown";
-import { PriorityBadge, StatusBadge, TimeBadge } from "@/components/parktalk/Badges";
-import { EmptyState } from "@/components/parktalk/EmptyState";
-import { ReasonDialog } from "@/components/parktalk/ReasonDialog";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import AppLayout from "@/components/devhub/AppLayout";
+import { AttachmentPreview, AttachmentThumbnail } from "@/components/devhub/AttachmentPreview";
+import { CommentComposer } from "@/components/devhub/CommentComposer";
+import { CommentMarkdown } from "@/components/devhub/CommentMarkdown";
+import { PriorityBadge, StatusBadge, TimeBadge } from "@/components/devhub/Badges";
+import { EmptyState } from "@/components/devhub/EmptyState";
+import { ReasonDialog } from "@/components/devhub/ReasonDialog";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,11 +46,11 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { IMAGE_ATTACHMENT_EXTENSION, LABELS, MAX_ATTACHMENT_BYTES, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/parktalk/constants";
-import { requestFile } from "@/lib/parktalk/api";
+import { IMAGE_ATTACHMENT_EXTENSION, LABELS, MAX_ATTACHMENT_BYTES, PRIORITIES, PRIORITY_LABEL, RECURRENCE_LABEL, STATUS_LABEL, STATUS_ORDER } from "@/lib/devhub/constants";
+import { requestFile } from "@/lib/devhub/api";
 import { cn } from "@/lib/utils";
-import { can, canDeleteTask, canEditTask, canViewProject, moveDeniedReason, moveKind, workingMembers } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
+import { can, canDeleteTask, canEditTask, canViewProject, moveDeniedReason, moveKind, workingMembers } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
 import {
   addAttachment,
   addChecklistItem,
@@ -69,9 +69,9 @@ import {
   updateTask,
   useCurrentUser,
   useDb,
-} from "@/lib/parktalk/store";
-import { fmtDateTime, fromLocalInput, relativeDue, timeStatus, toLocalInput } from "@/lib/parktalk/time";
-import type { Priority, Recurrence, TaskStatus, User } from "@/lib/parktalk/types";
+} from "@/lib/devhub/store";
+import { fmtDateTime, fromLocalInput, relativeDue, timeStatus, toLocalInput } from "@/lib/devhub/time";
+import type { Priority, Recurrence, TaskStatus, User } from "@/lib/devhub/types";
 
 const NONE = "__none__";
 

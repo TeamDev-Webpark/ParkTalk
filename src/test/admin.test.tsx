@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "@/App";
 import { DEMO_PASSWORD } from "./fixtures";
-import { login, logout, updateSettings, updateUser } from "@/lib/parktalk/store";
+import { login, logout, updateSettings, updateUser } from "@/lib/devhub/store";
 import * as backend from "./domain-fixture";
 
 beforeEach(() => {

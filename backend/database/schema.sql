@@ -1,6 +1,6 @@
 -- ==============================================================================
--- ParkTalk Database Schema (PostgreSQL)
--- Database Name: ParkTalkDATA
+-- Devhub Database Schema (PostgreSQL)
+-- Database Name: DevhubDATA
 -- Compatibility: PostgreSQL 14+ / pgAdmin 4
 -- ==============================================================================
 
@@ -271,7 +271,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 -- System Settings
 CREATE TABLE IF NOT EXISTS system_settings (
     id INT PRIMARY KEY DEFAULT 1,
-    company_name VARCHAR(150) NOT NULL DEFAULT 'ParkTalk Co., Ltd.',
+    company_name VARCHAR(150) NOT NULL DEFAULT 'Devhub',
     email_domain VARCHAR(100) NOT NULL DEFAULT 'parktalk.co',
     reminder_hours INT[] NOT NULL DEFAULT '{24, 48}',
     overdue_repeat_hours INT NOT NULL DEFAULT 24,
@@ -368,7 +368,7 @@ INSERT INTO system_settings (
     email_enabled, working_hours_only, work_start, work_end, permissions
 ) VALUES (
     1,
-    'ParkTalk Co., Ltd.',
+    'Devhub',
     'parktalk.co',
     ARRAY[24, 48],
     24,

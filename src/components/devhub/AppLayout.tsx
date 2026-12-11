@@ -28,18 +28,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { GlobalSearch } from "./GlobalSearch";
-import { ParkTalkLogo, WebparkLogo } from "./ParkTalkLogo";
+import { DevhubLogo, WebparkLogo } from "./DevhubLogo";
 import { UserAvatar } from "./UserAvatar";
 import { ThemeToggle } from "./ThemeToggle";
-import { useAppTheme } from "@/lib/parktalk/theme";
-import { ROLE_LABEL } from "@/lib/parktalk/constants";
-import { can } from "@/lib/parktalk/permissions";
-import { logout, useCurrentUser, useDb } from "@/lib/parktalk/store";
+import { useAppTheme } from "@/lib/devhub/theme";
+import { ROLE_LABEL } from "@/lib/devhub/constants";
+import { can } from "@/lib/devhub/permissions";
+import { logout, useCurrentUser, useDb } from "@/lib/devhub/store";
 import { useBackendStatus } from "@/hooks/use-backend";
 import { cn } from "@/lib/utils";
 
 /** Same as the <title> in index.html, shown on pages outside the app shell. */
-const DEFAULT_TITLE = "ParkTalk by WEBPARK — ระบบวางแผนและมอบหมายงานทีม Dev";
+const DEFAULT_TITLE = "Devhub by WEBPARK — ระบบวางแผนและมอบหมายงานทีม Dev";
 
 export interface AppLayoutProps {
   children: React.ReactNode;
@@ -64,7 +64,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
-    document.title = `${title} · ParkTalk`;
+    document.title = `${title} · Devhub`;
     // Pages outside the app shell (login, register) keep no stale title after sign-out.
     return () => { document.title = DEFAULT_TITLE; };
   }, [title]);
@@ -135,11 +135,11 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
           <Button variant="ghost" size="icon" className="lg:hidden text-foreground hover:bg-foreground/10" onClick={() => setMenuOpen(true)} aria-label="เมนู">
             <Menu className="h-5 w-5" />
           </Button>
-          <button onClick={() => navigate("/projects")} className="flex items-center gap-2 shrink-0" aria-label="ParkTalk หน้าแรก">
-            <ParkTalkLogo className="sm:hidden" />
+          <button onClick={() => navigate("/projects")} className="flex items-center gap-2 shrink-0" aria-label="Devhub หน้าแรก">
+            <DevhubLogo className="sm:hidden" />
             <WebparkLogo onDark={theme === "dark"} className="hidden sm:block h-7" />
             <span className="hidden sm:block h-6 w-px bg-border" aria-hidden />
-            <span className="hidden text-base font-bold tracking-tight min-[360px]:inline">ParkTalk</span>
+            <span className="hidden text-base font-bold tracking-tight min-[360px]:inline">Devhub</span>
           </button>
 
           <nav className="hidden lg:flex items-center gap-1 ml-2" aria-label="เมนูหลัก">
@@ -218,7 +218,7 @@ export default function AppLayout({ children, title, subtitle, actions, contentC
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="w-72 bg-[hsl(var(--nav-surface))] text-foreground border-border">
           <SheetHeader>
-            <SheetTitle className="flex items-center gap-2 text-foreground"><WebparkLogo onDark={theme === "dark"} className="h-7" /> <span className="text-base">ParkTalk</span></SheetTitle>
+            <SheetTitle className="flex items-center gap-2 text-foreground"><WebparkLogo onDark={theme === "dark"} className="h-7" /> <span className="text-base">Devhub</span></SheetTitle>
           </SheetHeader>
           <nav className="mt-6 space-y-1" aria-label="เมนูหลัก">
             {nav.map((item) => navLink(item, true))}

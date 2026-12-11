@@ -3,9 +3,9 @@ import { th } from "date-fns/locale";
 import { useEffect, useState } from "react";
 import { EmptyState } from "./EmptyState";
 import { UserAvatar } from "./UserAvatar";
-import { STATUS_LABEL } from "@/lib/parktalk/constants";
-import { timeStatus } from "@/lib/parktalk/time";
-import type { Database, Task } from "@/lib/parktalk/types";
+import { STATUS_LABEL } from "@/lib/devhub/constants";
+import { timeStatus } from "@/lib/devhub/time";
+import type { Database, Task } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 const DAYS = 28;

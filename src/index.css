@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ParkTalk design tokens (carried over from FixFlow) — all colors HSL */
+/* Devhub design tokens (carried over from FixFlow) — all colors HSL */
 
 @layer base {
   html, body, #root {

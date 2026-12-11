@@ -1,4 +1,4 @@
-import type { User } from "@/lib/parktalk/types";
+import type { User } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 

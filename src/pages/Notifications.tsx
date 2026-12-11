@@ -1,17 +1,17 @@
-import { run } from "@/lib/parktalk/run";
+import { run } from "@/lib/devhub/run";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlarmClock, AlertTriangle, AtSign, Bell, CheckCheck, CheckCircle2, Hand, Mail, RotateCcw, Send, UserCheck, CalendarClock } from "lucide-react";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { EmptyState } from "@/components/parktalk/EmptyState";
+import AppLayout from "@/components/devhub/AppLayout";
+import { EmptyState } from "@/components/devhub/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { can } from "@/lib/parktalk/permissions";
-import { markAllRead, markRead, useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { fmtDateTime } from "@/lib/parktalk/time";
-import type { EmailMessage, NotificationType } from "@/lib/parktalk/types";
+import { can } from "@/lib/devhub/permissions";
+import { markAllRead, markRead, useCurrentUser, useDb } from "@/lib/devhub/store";
+import { fmtDateTime } from "@/lib/devhub/time";
+import type { EmailMessage, NotificationType } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<NotificationType, { icon: typeof Bell; tone: string }> = {

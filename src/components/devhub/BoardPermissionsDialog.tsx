@@ -3,11 +3,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ACTION_LABEL, CONFIGURABLE_ROLES, ROLE_LABEL } from "@/lib/parktalk/constants";
-import { BOARD_ACTIONS, boardPermission } from "@/lib/parktalk/permissions";
-import { run } from "@/lib/parktalk/run";
-import { setBoardPermission } from "@/lib/parktalk/store";
-import type { Project } from "@/lib/parktalk/types";
+import { ACTION_LABEL, CONFIGURABLE_ROLES, ROLE_LABEL } from "@/lib/devhub/constants";
+import { BOARD_ACTIONS, boardPermission } from "@/lib/devhub/permissions";
+import { run } from "@/lib/devhub/run";
+import { setBoardPermission } from "@/lib/devhub/store";
+import type { Project } from "@/lib/devhub/types";
 
 export function BoardPermissionsDialog({ project, boardId, onClose }: {
   project: Project;

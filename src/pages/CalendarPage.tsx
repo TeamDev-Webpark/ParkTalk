@@ -15,18 +15,18 @@ import {
 } from "date-fns";
 import { th } from "date-fns/locale";
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { PriorityBadge, StatusBadge, TimeBadge } from "@/components/parktalk/Badges";
-import { EmptyState } from "@/components/parktalk/EmptyState";
-import { TaskFormDialog } from "@/components/parktalk/TaskFormDialog";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import AppLayout from "@/components/devhub/AppLayout";
+import { PriorityBadge, StatusBadge, TimeBadge } from "@/components/devhub/Badges";
+import { EmptyState } from "@/components/devhub/EmptyState";
+import { TaskFormDialog } from "@/components/devhub/TaskFormDialog";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { can, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
-import { useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { relativeDue, timeStatus } from "@/lib/parktalk/time";
-import type { Task, TaskStatus } from "@/lib/parktalk/types";
+import { can, visibleProjects, workingMembers } from "@/lib/devhub/permissions";
+import { useCurrentUser, useDb } from "@/lib/devhub/store";
+import { relativeDue, timeStatus } from "@/lib/devhub/time";
+import type { Task, TaskStatus } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 type View = "month" | "week" | "day";

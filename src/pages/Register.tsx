@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { WebparkLogo } from "@/components/parktalk/ParkTalkLogo";
-import { ThemeToggle } from "@/components/parktalk/ThemeToggle";
+import { WebparkLogo } from "@/components/devhub/DevhubLogo";
+import { ThemeToggle } from "@/components/devhub/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { request } from "@/lib/parktalk/api";
-import { useCurrentUser, useSessionLoading } from "@/lib/parktalk/store";
-import { useAppTheme } from "@/lib/parktalk/theme";
+import { request } from "@/lib/devhub/api";
+import { useCurrentUser, useSessionLoading } from "@/lib/devhub/store";
+import { useAppTheme } from "@/lib/devhub/theme";
 
 const departments = ["Development", "IT", "Product", "QA"];
 
@@ -56,7 +56,7 @@ export default function Register() {
       <Card className="w-full max-w-md space-y-5 p-6 sm:p-8">
         <div className="flex items-center gap-3">
           <WebparkLogo onDark={theme === "dark"} className="h-8" />
-          <span className="text-lg font-bold">ParkTalk</span>
+          <span className="text-lg font-bold">Devhub</span>
           <ThemeToggle className="ml-auto" />
         </div>
         {submitted ? (

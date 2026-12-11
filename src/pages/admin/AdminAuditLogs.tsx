@@ -1,18 +1,18 @@
 import { useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
-import { AdminPage } from "@/components/parktalk/AdminPage";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { EmptyState } from "@/components/parktalk/EmptyState";
+import { AdminPage } from "@/components/devhub/AdminPage";
+import AppLayout from "@/components/devhub/AppLayout";
+import { EmptyState } from "@/components/devhub/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { downloadCsv } from "@/lib/parktalk/csv";
-import { deletedUserName } from "@/lib/parktalk/permissions";
-import { useDb } from "@/lib/parktalk/store";
-import { fmtDateTime } from "@/lib/parktalk/time";
-import type { AuditLog } from "@/lib/parktalk/types";
+import { downloadCsv } from "@/lib/devhub/csv";
+import { deletedUserName } from "@/lib/devhub/permissions";
+import { useDb } from "@/lib/devhub/store";
+import { fmtDateTime } from "@/lib/devhub/time";
+import type { AuditLog } from "@/lib/devhub/types";
 
 const ENTITY_LABEL: Record<AuditLog["entity"], string> = { task: "Task", project: "Project", user: "User", settings: "Settings" };
 const PAGE = 50;
@@ -65,7 +65,7 @@ function useAuditLogView(entities: AuditLog["entity"][]) {
 
   const exportCsv = () =>
     downloadCsv(
-      `parktalk-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      `devhub-audit-${new Date().toISOString().slice(0, 10)}.csv`,
       ["Timestamp", "User", "Action", "Entity", "Entity ID", "Detail"],
       logs.map((l) => [l.createdAt, actorOf(l), l.action, l.entity, l.entityId, l.detail]),
     );

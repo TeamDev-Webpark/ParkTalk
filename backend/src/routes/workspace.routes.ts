@@ -1,10 +1,10 @@
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { raw, Router, type Response } from "express";
-import { createActions, runDeadlineCheckOn } from "../../../src/lib/parktalk/domain.js";
-import { IMAGE_ATTACHMENT_EXTENSION, MAX_ATTACHMENT_BYTES } from "../../../src/lib/parktalk/constants.js";
-import { assignableProjectRoles, can, PermissionError, visibleProjects } from "../../../src/lib/parktalk/permissions.js";
-import type { Database } from "../../../src/lib/parktalk/types.js";
+import { createActions, runDeadlineCheckOn } from "../../../src/lib/devhub/domain.js";
+import { IMAGE_ATTACHMENT_EXTENSION, MAX_ATTACHMENT_BYTES } from "../../../src/lib/devhub/constants.js";
+import { assignableProjectRoles, can, PermissionError, visibleProjects } from "../../../src/lib/devhub/permissions.js";
+import type { Database } from "../../../src/lib/devhub/types.js";
 import { prisma } from "../lib/prisma.js";
 import { loadDatabase, writeChanges } from "../lib/workspace-db.js";
 import { authenticate, issueToken, type AuthRequest } from "../middleware/auth.js";

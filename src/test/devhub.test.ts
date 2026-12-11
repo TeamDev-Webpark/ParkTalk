@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { can, canViewProject, deletedUserName, projectAccess, moveDeniedReason, moveKind, permissionsVersion, userDeleteBlocker } from "@/lib/parktalk/permissions";
+import { can, canViewProject, deletedUserName, projectAccess, moveDeniedReason, moveKind, permissionsVersion, userDeleteBlocker } from "@/lib/devhub/permissions";
 import { createSeed, DEMO_PASSWORD } from "./fixtures";
 import {
   assignTask,
@@ -20,7 +20,7 @@ import {
   updateProfile,
   updateUser,
 } from "./domain-fixture";
-import { createActions, runDeadlineCheckOn } from "@/lib/parktalk/domain";
+import { createActions, runDeadlineCheckOn } from "@/lib/devhub/domain";
 
 const H = 3600_000;
 
@@ -308,12 +308,12 @@ describe("audit regressions", () => {
     expect(task(state, "PT-7")).toMatchObject({ assigneeId: null, status: "review" }); // handed in work keeps its stage
   });
 
-  it("drops the favourite and pending mail about a project the removed member can no longer see", () => {
+  it.each(["Devhub", "ParkTalk"])("drops the favourite and pending %s mail about a project the removed member can no longer see", (brand) => {
     const state = createSeed();
     const u6 = state.users.find((user) => user.id === "U6")!;
     u6.favoriteProjectIds = ["P1"];
     const mail = (id: string, taskId: string, status: "sent" | "queued") => ({ id, to: u6.email, toUserId: "U6", subject: "s",
-      body: `x\n\nเปิดงาน: /tasks/${taskId}\n\n— ParkTalk`, createdAt: "", status, sentAt: null });
+      body: `x\n\nเปิดงาน: /tasks/${taskId}\n\n— ${brand}`, createdAt: "", status, sentAt: null });
     state.emails.push(mail("E-q", "PT-8", "queued"), mail("E-s", "PT-9", "sent"));
     state.notifications.push({ id: "N-x", userId: "U6", type: "assigned", title: "t", body: "b", taskId: "PT-8", createdAt: "", read: false } as never);
     as(state, "U2").removeMember("P1", "U6");

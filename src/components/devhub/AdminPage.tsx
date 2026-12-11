@@ -7,7 +7,7 @@ export function AdminPage({ title, subtitle, actions, children }: {
   children: ReactNode;
 }) {
   useEffect(() => {
-    document.title = `${title} · ParkTalk`;
+    document.title = `${title} · Devhub`;
   }, [title]);
 
   return (

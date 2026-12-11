@@ -174,8 +174,8 @@ function notify(
       id: uid("E"),
       to: user.email,
       toUserId: user.id,
-      subject: `[ParkTalk] ${title}`,
-      body: `เรียน ${user.name}\n\n${body}${taskId ? `\n\nเปิดงาน: /tasks/${taskId}` : ""}\n\n— ParkTalk`,
+      subject: `[Devhub] ${title}`,
+      body: `เรียน ${user.name}\n\n${body}${taskId ? `\n\nเปิดงาน: /tasks/${taskId}` : ""}\n\n— Devhub`,
       createdAt,
       status: "queued",
       sentAt: null,
@@ -873,7 +873,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       d.notifications = d.notifications.filter((notice) => !notice.taskId || !taskIds.has(notice.taskId));
       d.emails = d.emails.filter((email) => {
         if (email.status !== "queued") return true;
-        const taskLink = /\n\nเปิดงาน: \/tasks\/([^\n]+)\n\n— ParkTalk$/.exec(email.body);
+        const taskLink = /\n\nเปิดงาน: \/tasks\/([^\n]+)\n\n— (?:Devhub|ParkTalk)$/.exec(email.body);
         return !taskLink || !taskIds.has(taskLink[1]);
       });
       d.sentKeys = d.sentKeys.filter((key) => {
@@ -971,7 +971,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
     d.notifications = d.notifications.filter((n) => n.userId !== userId || !n.taskId || !taskIds.has(n.taskId));
     d.emails = d.emails.filter((email) => {
       if (email.toUserId !== userId || email.status !== "queued") return true;
-      const taskLink = /\n\nเปิดงาน: \/tasks\/([^\n]+)\n\n— ParkTalk$/.exec(email.body);
+      const taskLink = /\n\nเปิดงาน: \/tasks\/([^\n]+)\n\n— (?:Devhub|ParkTalk)$/.exec(email.body);
       return !taskLink || !taskIds.has(taskLink[1]);
     });
   }
@@ -1023,7 +1023,7 @@ export function createActions(db: Database, sessionUserId: string, credentials: 
       const id = uid("U");
       d.users.push({ id, name: input.name.trim(), email, role: input.role, department: input.department.trim(), password: credentials.hash(input.password), active: true, createdAt: nowIso() });
       audit(d, user.id, "create", "user", id, `สร้างบัญชี ${email} (${input.role})`);
-      notify(d, id, "assigned", "ยินดีต้อนรับสู่ ParkTalk", `บัญชีของคุณถูกสร้างโดย ${user.name}\nเข้าสู่ระบบด้วยอีเมล ${email}`, null);
+      notify(d, id, "assigned", "ยินดีต้อนรับสู่ Devhub", `บัญชีของคุณถูกสร้างโดย ${user.name}\nเข้าสู่ระบบด้วยอีเมล ${email}`, null);
     });
   }
 

@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { EmptyState } from "@/components/parktalk/EmptyState";
-import { PriorityBadge, TimeBadge } from "@/components/parktalk/Badges";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import AppLayout from "@/components/devhub/AppLayout";
+import { EmptyState } from "@/components/devhub/EmptyState";
+import { PriorityBadge, TimeBadge } from "@/components/devhub/Badges";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ROLE_LABEL, STATUS_LABEL } from "@/lib/parktalk/constants";
-import { can, visibleProjects, workingMembers } from "@/lib/parktalk/permissions";
-import { useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { relativeDue, timeStatus } from "@/lib/parktalk/time";
-import type { TaskStatus } from "@/lib/parktalk/types";
+import { ROLE_LABEL, STATUS_LABEL } from "@/lib/devhub/constants";
+import { can, visibleProjects, workingMembers } from "@/lib/devhub/permissions";
+import { useCurrentUser, useDb } from "@/lib/devhub/store";
+import { relativeDue, timeStatus } from "@/lib/devhub/time";
+import type { TaskStatus } from "@/lib/devhub/types";
 import { cn } from "@/lib/utils";
 
 const ALL = "all";

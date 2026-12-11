@@ -11,7 +11,7 @@ const emptyDb: Database = {
   version: 3, users: [], projects: [], tasks: [], notifications: [], emails: [],
   auditLogs: [], sentKeys: [], counters: {},
   settings: {
-    companyName: "ParkTalk", emailDomain: "", reminderHours: [24, 48],
+    companyName: "Devhub", emailDomain: "", reminderHours: [24, 48],
     overdueRepeatHours: 24, escalateAfterHours: 48, emailEnabled: false,
     workingHoursOnly: false, workStart: "09:00", workEnd: "18:00",
     permissions: DEFAULT_PERMISSIONS,

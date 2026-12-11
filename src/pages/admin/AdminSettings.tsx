@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { BellRing, Building2, Clock, DatabaseZap } from "lucide-react";
-import { AdminPage } from "@/components/parktalk/AdminPage";
+import { AdminPage } from "@/components/devhub/AdminPage";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { run } from "@/lib/parktalk/run";
-import { updateSettings, useDb } from "@/lib/parktalk/store";
-import type { Settings } from "@/lib/parktalk/types";
+import { run } from "@/lib/devhub/run";
+import { updateSettings, useDb } from "@/lib/devhub/store";
+import type { Settings } from "@/lib/devhub/types";
 
 const REMINDER_OPTIONS = [1, 4, 24, 48, 72];
 

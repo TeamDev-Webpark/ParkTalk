@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAppTheme } from "@/lib/parktalk/theme";
+import { useAppTheme } from "@/lib/devhub/theme";
 
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, toggleTheme } = useAppTheme();

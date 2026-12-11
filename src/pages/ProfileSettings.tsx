@@ -1,14 +1,14 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
-import AppLayout from "@/components/parktalk/AppLayout";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import AppLayout from "@/components/devhub/AppLayout";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ROLE_LABEL } from "@/lib/parktalk/constants";
-import { run } from "@/lib/parktalk/run";
-import { changePassword, updateProfile, updateProfileAvatar, useCurrentUser } from "@/lib/parktalk/store";
+import { ROLE_LABEL } from "@/lib/devhub/constants";
+import { run } from "@/lib/devhub/run";
+import { changePassword, updateProfile, updateProfileAvatar, useCurrentUser } from "@/lib/devhub/store";
 
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_AVATAR_FILE_SIZE = 5 * 1024 * 1024;

@@ -4,7 +4,7 @@
 \encoding UTF8
 \if :{?db_name}
 \else
-    \set db_name ParkTalkDATA
+    \set db_name DevhubDATA
 \endif
 
 SELECT format('CREATE DATABASE %I ENCODING %L TEMPLATE template0', :'db_name', 'UTF8')

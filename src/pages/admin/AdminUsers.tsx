@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { KeyRound, Pencil, Search, Trash2, UserPlus } from "lucide-react";
-import { AdminPage } from "@/components/parktalk/AdminPage";
+import { AdminPage } from "@/components/devhub/AdminPage";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ReasonDialog } from "@/components/parktalk/ReasonDialog";
-import { UserAvatar } from "@/components/parktalk/UserAvatar";
+import { ReasonDialog } from "@/components/devhub/ReasonDialog";
+import { UserAvatar } from "@/components/devhub/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,12 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ROLES, ROLE_LABEL } from "@/lib/parktalk/constants";
-import { run } from "@/lib/parktalk/run";
-import { accountRoleChangeImpact, deactivateBlocker, userDeleteBlocker } from "@/lib/parktalk/permissions";
-import { createUser, deleteUser, resetPassword, setUserActive, updateUser, useCurrentUser, useDb } from "@/lib/parktalk/store";
-import { fmtDate } from "@/lib/parktalk/time";
-import type { Role, User } from "@/lib/parktalk/types";
+import { ROLES, ROLE_LABEL } from "@/lib/devhub/constants";
+import { run } from "@/lib/devhub/run";
+import { accountRoleChangeImpact, deactivateBlocker, userDeleteBlocker } from "@/lib/devhub/permissions";
+import { createUser, deleteUser, resetPassword, setUserActive, updateUser, useCurrentUser, useDb } from "@/lib/devhub/store";
+import { fmtDate } from "@/lib/devhub/time";
+import type { Role, User } from "@/lib/devhub/types";
 
 export default function AdminUsers() {
   const db = useDb();
